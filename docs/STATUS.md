@@ -3,7 +3,16 @@
 > Waar zijn we gebleven? Dit document wordt bij elke afgeronde stap bijgewerkt.
 > De wensenlijst zelf staat in [FEATURES.md](FEATURES.md); dit is de *werkelijke* stand.
 
-**Laatst bijgewerkt:** 2026-11-27 - **Takenbord: breedte, scrollen en
+**Laatst bijgewerkt:** 2026-12-01 - **Takenbord: geen kaartkleur meer.**
+De gekleurde band boven een kaart (en in de open kaart) en de kleurkiezer in
+de kaart zijn weg; een kaart krijgt alleen nog een project (met gekleurd
+bolletje). Een kaart waarvan de opvolgdatum vandaag is, krijgt een oranje
+rand en datum (`--due-today`), in het verleden rood; ook in de popup
+"Te laat / Vandaag". Kolommen houden hun kleur, de rode tellers blijven.
+`colorForProject()` is vervallen. Geen migratie: het veld `task.color` blijft
+in de database staan, maar wordt niet meer getoond of gezet.
+
+**Eerder op 2026-11-27 - Takenbord: breedte, scrollen en
 projectkleur.** Kolommen delen de bordbreedte (`flex: 1 1 0`, min. 1/6 van
 het bord, max. 340px): zes passen altijd, pas een zevende geeft een
 horizontale schuifbalk. Scrollwiel ingedrukt + muis links/rechts schuift het
@@ -82,7 +91,7 @@ takenlijst van gisteren is omgebouwd tot een bord per project. Kolommen
 (Te doen, Bezig, Wacht op klant, Klaar, ...) maak je zelf, met naam en kleur,
 en gelden voor alle projecten; een kolom met "Telt als afgerond" geeft kaarten
 een afrond-datum en haalt ze uit de opvolg-teller. Kaarten hebben titel,
-omschrijving, kleur, opvolgdatum, gekoppelde mail en bijlagen. Slepen: kaarten
+omschrijving, opvolgdatum, gekoppelde mail en bijlagen. Slepen: kaarten
 tussen en binnen kolommen, kaarten op een project links, kolomkoppen voor de
 volgorde. Tijdens het slepen schuiven kaarten opzij en groeien of krimpen
 kolommen in 200 ms (FLIP met WAAPI in `TodoView.tsx`; uit bij "minder

@@ -8,7 +8,6 @@ import {
   archivedProjectIds,
   COLORS,
   archiveCutoff,
-  colorForProject,
   doneColumnIds,
   formatDay,
   isArchived,
@@ -300,8 +299,6 @@ export default function TodoView({
         title,
         projectId: project?.id ?? null,
         columnId,
-        // The project colour, until a colour is picked in the card itself.
-        color: project?.color ?? "",
         sort: sortBetween(list[list.length - 1], undefined),
       });
       // Straight on to the details: description, attachments, date.
@@ -333,7 +330,7 @@ export default function TodoView({
     void (async () => {
       try {
         if (target?.archived) await todoApi.saveProject({ ...target, archived: false });
-        await todoApi.patchTask(id, (cur) => ({ projectId, color: colorForProject(data, cur, projectId) }));
+        await todoApi.patchTask(id, { projectId });
         notify(`${t("todoMovedTo")} ${target?.name ?? t("todoInbox")}`, "info");
       } catch (e) {
         notify(String(e), "error");
@@ -884,7 +881,7 @@ function Card({
 }: {
   card: Task;
   done: boolean;
-  /** Its follow-up day has come: marked in red. */
+  /** Its follow-up day has come: marked orange today, red once it has passed. */
   due: boolean;
   project?: Project;
   attachments: Attachment[];
@@ -898,9 +895,10 @@ function Card({
   const { t, tip } = useApp();
   const cover = attachments.find(isImage);
   const coverUrl = useAttachmentUrl(cover);
+  const dueCls = !due ? "" : card.followUp! < today ? " overdue" : " due-today";
   return (
     <div
-      className={"board-card" + (dragging ? " dragging" : "") + (done ? " done" : "") + (due ? " due" : "")}
+      className={"board-card" + (dragging ? " dragging" : "") + (done ? " done" : "") + dueCls}
       data-card={card.id}
       role="button"
       tabIndex={0}
@@ -915,7 +913,6 @@ function Card({
         }
       }}
     >
-      {card.color && <div className="board-card-band" style={{ background: card.color }} />}
       {cover && coverUrl && <img className="board-card-cover" src={coverUrl} alt="" draggable={false} />}
       <div className="board-card-body">
         <div className="board-card-title">{card.title}</div>

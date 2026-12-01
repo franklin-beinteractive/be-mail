@@ -1,12 +1,10 @@
-// The open card: title, colour, column, project, follow-up date, the
+// The open card: title, column, project, follow-up date, the
 // description and the attachments. Screenshots can be pasted (Ctrl+V)
 // anywhere in the dialog; files come from the picker or are dropped on it.
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../lib/ctx";
 import {
   archiveCutoff,
-  colorForProject,
-  COLORS,
   doneColumnIds,
   formatSize,
   isArchived,
@@ -219,7 +217,6 @@ export default function CardDialog({
           void upload([...e.dataTransfer.files]);
         }}
       >
-        {card.color && <div className="card-dialog-band" style={{ background: card.color }} />}
         <header className="dialog-head card-dialog-head">
           <input
             autoFocus={card.title === ""}
@@ -259,10 +256,7 @@ export default function CardDialog({
               <span>{t("todoProject")}</span>
               <select
                 value={card.projectId ?? ""}
-                onChange={(e) => {
-                  const projectId = e.target.value ? Number(e.target.value) : null;
-                  void save((cur) => ({ projectId, color: colorForProject(data, cur, projectId) }));
-                }}
+                onChange={(e) => void save({ projectId: e.target.value ? Number(e.target.value) : null })}
               >
                 <option value="">{t("todoNoProject")}</option>
                 {projects.map((p) => (
@@ -272,29 +266,6 @@ export default function CardDialog({
                 ))}
               </select>
             </label>
-          </div>
-
-          <div className="todo-field">
-            <span>{t("todoColor")}</span>
-            <div className="todo-swatches">
-              <button
-                className={"todo-swatch none" + (!card.color ? " active" : "")}
-                onClick={() => void save({ color: "" })}
-                aria-label={t("todoNoColor")}
-                aria-pressed={!card.color}
-                title={tip("todoNoColor")}
-              />
-              {COLORS.map((c) => (
-                <button
-                  key={c}
-                  className={"todo-swatch" + (c === card.color ? " active" : "")}
-                  style={{ background: c }}
-                  onClick={() => void save({ color: c })}
-                  aria-label={c}
-                  aria-pressed={c === card.color}
-                />
-              ))}
-            </div>
           </div>
 
           <label className="todo-field">

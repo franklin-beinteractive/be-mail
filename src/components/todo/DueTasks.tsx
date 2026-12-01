@@ -102,7 +102,7 @@ export function DueDialog({
     todoApi.patchTask(id, changes).catch((e) => notify(String(e), "error"));
   }
 
-  function group(label: string, list: Task[]) {
+  function group(label: string, list: Task[], overdue: boolean) {
     if (!list.length) return null;
     return (
       <section className="due-group">
@@ -114,7 +114,7 @@ export function DueDialog({
             const project = task.projectId != null ? projects.get(task.projectId) : undefined;
             const finished = done.has(task.columnId);
             return (
-              <li key={task.id} className={"due-row" + (dueIds.has(task.id) ? "" : " handled")}>
+              <li key={task.id} className={"due-row" + (overdue ? "" : " due-today") + (dueIds.has(task.id) ? "" : " handled")}>
                 <div className="due-row-top">
                   <button className="due-row-main" onClick={() => onOpenTask(task.id)} title={tip("todoDueOpenCard")}>
                     <span className="due-row-title">{task.title}</span>
@@ -177,8 +177,8 @@ export function DueDialog({
             <p className="muted">{t("todoDueEmpty")}</p>
           ) : (
             <>
-              {group(t("todoOverdue"), rows.filter((r) => r.wasOverdue).map((r) => r.task))}
-              {group(t("todoToday"), rows.filter((r) => !r.wasOverdue).map((r) => r.task))}
+              {group(t("todoOverdue"), rows.filter((r) => r.wasOverdue).map((r) => r.task), true)}
+              {group(t("todoToday"), rows.filter((r) => !r.wasOverdue).map((r) => r.task), false)}
             </>
           )}
         </div>

@@ -159,7 +159,6 @@
 .board-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .board-card.dragging { opacity: 0.4; }
 .board-card.done .board-card-title { color: var(--text-muted); }
-.board-card-band { height: 8px; }
 .board-card-cover {
   display: block;
   width: 100%;
@@ -219,7 +218,7 @@ body.board-panning * { cursor: ew-resize !important; user-select: none; }
   white-space: nowrap;
 }
 .todo-date { font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; }
-.todo-date.today { color: var(--accent); font-weight: 600; }
+.todo-date.today { color: var(--due-today); font-weight: 600; }
 .todo-date.overdue { color: var(--danger); font-weight: 600; }
 .todo-mail { padding: 2px; color: var(--text-muted); }
 .btn.small { padding: 4px 10px; font-size: 0.82rem; }
@@ -227,7 +226,6 @@ body.board-panning * { cursor: ew-resize !important; user-select: none; }
 /* The open card. */
 .card-dialog { width: 760px; position: relative; overflow: hidden; }
 .card-dialog.dropping { outline: 3px dashed var(--accent); outline-offset: -3px; }
-.card-dialog-band { height: 10px; flex-shrink: 0; }
 .card-dialog-head { gap: 10px; }
 .card-dialog-title {
   flex: 1;
@@ -336,12 +334,6 @@ body.board-panning * { cursor: ew-resize !important; user-select: none; }
   cursor: pointer;
   padding: 0;
 }
-.todo-swatch.none {
-  background:
-    linear-gradient(135deg, transparent 45%, var(--danger) 45%, var(--danger) 55%, transparent 55%),
-    var(--bg);
-  border-color: var(--border);
-}
 .todo-swatch.active { border-color: var(--text); box-shadow: inset 0 0 0 2px var(--bg-raised); }
 
 /* Settings -> Tasks */
@@ -393,15 +385,19 @@ body.board-panning * { cursor: ew-resize !important; user-select: none; }
   .card-dialog-grid { grid-template-columns: 1fr; }
 }
 
-/* Cards whose follow-up day has come: a red edge on the board, a button in
-   the board header, a notice in the top right corner of the window and the
-   "tasks for today" dialog. */
-.board-card.due,
-.board-card.due:hover {
+/* Cards whose follow-up day has come: an orange (today) or red (overdue) edge
+   on the board, a button in the board header, a notice in the top right
+   corner of the window and the "tasks for today" dialog. */
+.board-card.due-today,
+.board-card.due-today:hover {
+  border-color: var(--due-today);
+  box-shadow: inset 4px 0 0 var(--due-today), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.board-card.overdue,
+.board-card.overdue:hover {
   border-color: var(--danger);
   box-shadow: inset 4px 0 0 var(--danger), 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.board-card.due .todo-date { color: var(--danger); font-weight: 600; }
 
 .board-due-btn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
 .board-due-count {
@@ -468,6 +464,7 @@ body.board-panning * { cursor: ew-resize !important; user-select: none; }
   border-radius: 8px;
   transition: opacity 150ms ease-out, border-color 150ms ease-out;
 }
+.due-row.due-today { border-left-color: var(--due-today); }
 /* Given a new date or finished while the dialog is open: stays until it closes. */
 .due-row.handled { border-left-color: var(--border); }
 .due-row.handled .due-row-main { opacity: 0.6; }
@@ -490,7 +487,6 @@ body.board-panning * { cursor: ew-resize !important; user-select: none; }
 }
 .due-row-main:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .due-row-title { font-weight: 600; overflow-wrap: anywhere; }
-.due-row:not(.handled) .todo-date { color: var(--danger); font-weight: 600; }
 .due-row-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 /* The card archive: an item at the bottom left and a list in place of the board. */

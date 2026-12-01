@@ -13,6 +13,8 @@
   --text-muted: #605e5c;
   --unread: #0f6cbd;
   --danger: #c50f1f;
+  /* Tasks whose date is today (red = overdue). */
+  --due-today: #bc4b09;
   --warn-bg: #fff4ce;
   --warn-text: #6b5900;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
@@ -31,6 +33,7 @@
   --text-muted: #a19f9d;
   --unread: #6cb6ee;
   --danger: #f1707b;
+  --due-today: #f7a05e;
   --warn-bg: #4a3f00;
   --warn-text: #ffe08a;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
