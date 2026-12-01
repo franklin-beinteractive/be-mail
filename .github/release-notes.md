@@ -1,4 +1,19 @@
-**New in 0.3.3**
+**New in 0.3.4**
+
+Cards on the task board are coloured by their date instead of by hand.
+
+Tasks:
+
+- **No more card colours.** The coloured band above a card is gone, and
+  so is the colour picker in the card. A card now only gets a project;
+  columns and projects keep their colours.
+- **Today in orange, overdue in red.** A card whose follow-up date is
+  today gets an orange edge and date, a card past its date a red one.
+  The Tasks for today list uses the same colours.
+
+Updated: Tauri 2.13 and other minor dependencies.
+
+**From 0.3.3**
 
 The task board fits more columns and lets you file new cards straight
 into a project.
