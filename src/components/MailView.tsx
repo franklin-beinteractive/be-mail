@@ -4,9 +4,11 @@ import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../lib/api";
 import { useApp } from "../lib/ctx";
+import type { TextKey } from "../lib/i18n";
 import type {
   Account,
   AccountFolders,
+  AiStatusBadge,
   Attachment,
   CalendarEvent,
   CompanyMail,
@@ -21,7 +23,6 @@ import type {
 import {
   externalImageUrls,
   fileSize,
-  htmlToText,
   longDateTime,
   sanitizeEmail,
   senderAddress,
@@ -62,6 +63,7 @@ import {
   TrashIcon,
 } from "./Icons";
 import TaskFromMail from "./todo/TaskFromMail";
+import AiPanel, { type TaskPrefill } from "./AiPanel";
 import { domainOf, type MailLink } from "../lib/todo";
 
 const PAGE = 25;
@@ -268,7 +270,9 @@ export default function MailView({
   const [offline, setOffline] = useState(false);
   // Sortering (false = nieuwste eerst) en filter voor de berichtenlijst.
   const [sortAsc, setSortAsc] = useState(false);
-  const [filterMode, setFilterMode] = useState<"all" | "unread" | "flagged">("all");
+  // "aireply" = only what the AI marked as needing a reply or action; that
+  // filter runs here on the loaded list, the others on the server.
+  const [filterMode, setFilterMode] = useState<"all" | "unread" | "flagged" | "aireply">("all");
   const [selected, setSelected] = useState<Message | null>(null);
   const [skip, setSkip] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -286,6 +290,10 @@ export default function MailView({
   const searchSeq = useRef(0);
   // AI-antwoord (Claude) wordt gegenereerd.
   const [aiBusy, setAiBusy] = useState(false);
+  // Is a Claude API key stored? Without one the AI strip stays hidden.
+  const [aiKey, setAiKey] = useState(false);
+  // AI status per listed message id (badge in the list, "aireply" filter).
+  const [aiBadges, setAiBadges] = useState<Record<string, AiStatusBadge>>({});
   const [allowImages, setAllowImages] = useState(false);
   const [compose, setCompose] = useState<ComposeInitial | null>(null);
   // Bijlagen van het geopende bericht; id van de bijlage die nu downloadt.
@@ -352,6 +360,8 @@ export default function MailView({
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; msg: Message } | null>(null);
   // "Taak maken" dialog for this message.
   const [todoFor, setTodoFor] = useState<Message | null>(null);
+  // AI values for the task dialog when it is opened from the AI strip.
+  const [todoPrefill, setTodoPrefill] = useState<TaskPrefill | null>(null);
   // Mail from a task, opened once a folder of its account has loaded.
   const pendingMail = useRef<MailLink | null>(openMail ?? null);
 
@@ -563,7 +573,7 @@ export default function MailView({
         PAGE,
         from,
         sortAsc,
-        filterMode === "all" ? undefined : filterMode
+        filterMode === "all" || filterMode === "aireply" ? undefined : filterMode
       );
       setMessages((prev) => (replace ? page.messages : [...prev, ...page.messages]));
       setHasMore(page.hasMore);
@@ -1429,34 +1439,31 @@ export default function MailView({
     };
   }
 
-  /** Laat Claude een antwoord schrijven in de gekozen stijl en open het
-   *  opstelvenster met die tekst boven het aangehaalde origineel. */
+  /** Opens the compose window with an AI draft above the quoted original
+   *  and the reply signature. Plain text becomes editor HTML (paragraphs on
+   *  blank lines). */
+  function openAiDraft(m: Message, text: string) {
+    const esc = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    const aiHtml = esc
+      .split(/\n{2,}/)
+      .map((p) => `<div>${p.replace(/\n/g, "<br>")}</div><div><br></div>`)
+      .join("");
+    const sig = settings.signatures.find((s) => s.id === settings.signatureReplyId);
+    const html = aiHtml + (sig ? `<div data-sig="1">${signatureHtml(sig)}</div>` : "");
+    setCompose({ ...buildReply(m, false), html });
+  }
+
+  /** Lets Claude write a reply in the chosen style, learned from the user's
+   *  earlier mail to this sender, and opens it in the compose window. */
   async function aiReply(m: Message, skill: AiSkill) {
     setAiBusy(true);
     notify(t("aiGenerating"), "info");
     try {
-      const text = await api.aiReply({
-        stylePrompt: skill.prompt,
-        userName: account?.displayName ?? account?.mail ?? "",
-        lang: settings.lang,
-        from: `${senderName(m.from?.emailAddress)} <${senderAddress(m.from?.emailAddress)}>`,
-        subject: m.subject ?? "",
-        bodyText: htmlToText(m.body?.content ?? "") || m.bodyPreview || "",
-      });
-      // Platte tekst → editor-HTML (alinea's op lege regels).
-      const esc = text
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-      const aiHtml = esc
-        .split(/\n{2,}/)
-        .map((p) => `<div>${p.replace(/\n/g, "<br>")}</div><div><br></div>`)
-        .join("");
-      const sig = settings.signatures.find(
-        (s) => s.id === settings.signatureReplyId
-      );
-      const html = aiHtml + (sig ? `<div data-sig="1">${signatureHtml(sig)}</div>` : "");
-      setCompose({ ...buildReply(m, false), html });
+      const text = await api.aiDraft(m.id, skill.prompt, false);
+      openAiDraft(m, text);
     } catch (e) {
       notify(String(e), "error");
     } finally {
@@ -1478,7 +1485,48 @@ export default function MailView({
   }
 
   // Toon zoekresultaten (hele mailbox) als er gezocht wordt, anders de mapinhoud.
-  const shown = searchResult ?? messages;
+  const listed = searchResult ?? messages;
+  // The AI assistant covers Office 365 accounts only for now.
+  const aiOn = aiKey && !isImap;
+  const shown = useMemo(
+    () =>
+      filterMode === "aireply" && aiOn
+        ? listed.filter((m) => {
+            const st = aiBadges[m.id]?.status;
+            return st === "reply" || st === "action";
+          })
+        : listed,
+    [listed, filterMode, aiBadges, aiOn]
+  );
+
+  // AI key + statuses of the listed messages; refreshed when the background
+  // worker stores a new analysis or draft.
+  useEffect(() => {
+    api.claudeKeyStatus().then(setAiKey).catch(() => {});
+  }, []);
+  const listedIds = listed.map((m) => m.id).join("|");
+  useEffect(() => {
+    if (!listedIds || isImap) {
+      setAiBadges({});
+      return;
+    }
+    let alive = true;
+    const load = () =>
+      api
+        .aiStatuses(listedIds.split("|"))
+        .then((b) => alive && setAiBadges(b))
+        .catch(() => {});
+    void load();
+    const un = listen("ai-updated", () => void load());
+    return () => {
+      alive = false;
+      un.then((f) => f());
+    };
+  }, [listedIds, isImap]);
+  // The "to answer" filter does not exist on an IMAP account.
+  useEffect(() => {
+    if (isImap) setFilterMode((f) => (f === "aireply" ? "all" : f));
+  }, [isImap]);
 
   // Threading: geladen berichten groeperen op conversationId. Het nieuwste
   // bericht is de kop; oudere berichten klappen eronder uit.
@@ -2384,6 +2432,7 @@ export default function MailView({
             <option value="all">{t("filterAll")}</option>
             <option value="unread">{t("filterUnread")}</option>
             <option value="flagged">{t("filterFlagged")}</option>
+            {aiOn && <option value="aireply">{t("aiFilterReply")}</option>}
           </select>
           <select
             value={sortAsc ? "asc" : "desc"}
@@ -2547,6 +2596,18 @@ export default function MailView({
                         ))}
                       </span>
                     )}
+                    {(() => {
+                      const b = aiBadges[m.id];
+                      if (!b || (b.status !== "reply" && b.status !== "action" && !b.hasDraft)) return null;
+                      return (
+                        <span
+                          className={"ai-badge s-" + b.status}
+                          title={b.hasDraft ? t("aiBadgeDraft") : t(("aiStatus_" + b.status) as TextKey)}
+                        >
+                          {b.hasDraft ? "✎" : b.status === "reply" ? "↩" : "!"}
+                        </span>
+                      );
+                    })()}
                     <span className="msg-date">{shortDate(m.receivedDateTime, settings.lang)}</span>
                   </div>
                   {(settings.listShowSubject ||
@@ -2928,6 +2989,17 @@ export default function MailView({
                 </div>
               ) : null;
             })()}
+            {!isImap && (
+              <AiPanel
+                message={selected}
+                hasKey={aiKey}
+                onOpenDraft={(text) => openAiDraft(selected, text)}
+                onMakeTask={(prefill) => {
+                  setTodoPrefill(prefill);
+                  setTodoFor(selected);
+                }}
+              />
+            )}
             {attachments.length > 0 && (
               <div className="attachments-bar">
                 {attachments.map((a) => (
@@ -3084,7 +3156,12 @@ export default function MailView({
           initialTitle={stripPrefix(todoFor.subject ?? "").trim()}
           accountId={activeId}
           ownDomains={accounts.map((a) => domainOf(a.mail ?? "")).filter(Boolean)}
-          onClose={() => setTodoFor(null)}
+          prefill={todoPrefill}
+          aiAllowed={!isImap}
+          onClose={() => {
+            setTodoFor(null);
+            setTodoPrefill(null);
+          }}
         />
       )}
     </div>

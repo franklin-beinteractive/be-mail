@@ -395,6 +395,39 @@ impl GraphClient {
         Ok(())
     }
 
+    /// One page of Sent Items for the AI style index, newest first. Only the
+    /// part the user wrote (`uniqueBody`, so without the quoted history), as
+    /// plain text. `next` is the `@odata.nextLink` of the previous page.
+    pub async fn sent_items_page(
+        &self,
+        next: Option<&str>,
+        top: u32,
+    ) -> Result<(Vec<SentItem>, Option<String>)> {
+        #[derive(serde::Deserialize)]
+        struct Page {
+            #[serde(default)]
+            value: Vec<SentItem>,
+            #[serde(rename = "@odata.nextLink", default)]
+            next: Option<String>,
+        }
+        let url = match next {
+            Some(n) => n.to_string(),
+            None => format!(
+                "{BASE}/me/mailFolders/sentitems/messages?$select=id,subject,sentDateTime,toRecipients,ccRecipients,uniqueBody&$top={top}&$orderby=sentDateTime%20desc"
+            ),
+        };
+        let resp = self
+            .http
+            .get(&url)
+            .bearer_auth(&self.token)
+            .header("Prefer", "outlook.body-content-type=\"text\"")
+            .send()
+            .await
+            .context("Netwerkfout richting Office 365")?;
+        let page: Page = self.parse(resp).await?;
+        Ok((page.value, page.next))
+    }
+
     pub async fn get_message(&self, id: &str) -> Result<Message> {
         // internetMessageHeaders alleen hier (niet in lijsten): nodig voor
         // o.a. de List-Unsubscribe-header, maar relatief zwaar.

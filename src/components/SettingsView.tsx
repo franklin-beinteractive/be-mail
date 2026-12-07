@@ -11,7 +11,6 @@ import {
   FONT_CHOICES,
   HIDEABLE_FOLDERS,
   signatureHtml,
-  type AiSkill,
   type QuickAction,
   type Signature,
 } from "../lib/settings";
@@ -25,11 +24,12 @@ import AddImapAccountDialog from "./AddImapAccountDialog";
 import RichTextEditor from "./RichTextEditor";
 import { PlusIcon, TrashIcon } from "./Icons";
 import TodoSettings from "./todo/TodoSettings";
+import AiSettings from "./AiSettings";
 
 // Zelfde tijdzone als de Rust-kern (graph.rs DEFAULT_TZ).
 const TZ = "W. Europe Standard Time";
 
-type SettingsTab = "algemeen" | "mail" | "agenda" | "taken";
+type SettingsTab = "algemeen" | "mail" | "agenda" | "taken" | "ai";
 
 /** Graph-dateTime → waarde voor <input type="datetime-local">. */
 function toLocalInput(dt?: { dateTime: string } | null): string {
@@ -67,8 +67,6 @@ export default function SettingsView({
   const [oofBusy, setOofBusy] = useState(false);
   // Claude API-sleutel: staat in de keychain; hier alleen "is er een sleutel?"
   // en het invoerveld voor een nieuwe waarde.
-  const [aiKeySet, setAiKeySet] = useState(false);
-  const [aiKeyInput, setAiKeyInput] = useState("");
   // Keuzelijsten voor de snelle acties: mappen en categorieën van het actieve
   // account. Falen mag niet blokkeren; dan blijft de lijst leeg.
   const [folderNames, setFolderNames] = useState<string[]>([]);
@@ -115,7 +113,6 @@ export default function SettingsView({
       .then((cfg) => setNotifEnabled(cfg?.notificationsEnabled ?? true))
       .catch(() => {});
     api.listAccounts().then(setAccInfo).catch(() => {});
-    api.claudeKeyStatus().then(setAiKeySet).catch(() => {});
   }, []);
 
   // Regels + afwezigheid zijn Graph-only: voor een IMAP-account niet ophalen
@@ -133,36 +130,6 @@ export default function SettingsView({
       .then(setOof)
       .catch(() => setOofBlocked(true));
   }, [graphOnly]);
-
-  async function saveClaudeKey() {
-    try {
-      await api.setClaudeKey(aiKeyInput.trim());
-      setAiKeySet(aiKeyInput.trim() !== "");
-      setAiKeyInput("");
-      notify(t("saved"), "info");
-    } catch (e) {
-      notify(String(e), "error");
-    }
-  }
-
-  function patchAiSkill(id: string, patch: Partial<AiSkill>) {
-    setSettings({
-      aiSkills: settings.aiSkills.map((s) => (s.id === id ? { ...s, ...patch } : s)),
-    });
-  }
-
-  function addAiSkill() {
-    setSettings({
-      aiSkills: [
-        ...settings.aiSkills,
-        { id: crypto.randomUUID(), name: "", prompt: "" },
-      ],
-    });
-  }
-
-  function removeAiSkill(id: string) {
-    setSettings({ aiSkills: settings.aiSkills.filter((s) => s.id !== id) });
-  }
 
   async function toggleRule(r: MessageRule, on: boolean) {
     setRules((prev) =>
@@ -318,6 +285,7 @@ export default function SettingsView({
             ["mail", t("mail")],
             ["agenda", t("calendar")],
             ["taken", t("todo")],
+            ["ai", t("settingsTabAi")],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -905,59 +873,6 @@ export default function SettingsView({
         )}
       </section>
 
-      <section className="settings-block">
-        <h2>{t("aiSection")}</h2>
-        <p className="muted small">{t("aiKeyHint")}</p>
-        <div className="setting-row">
-          <span>{t("aiKeyLabel")}</span>
-          <input
-            type="password"
-            style={{ flex: 1 }}
-            value={aiKeyInput}
-            onChange={(e) => setAiKeyInput(e.target.value)}
-            placeholder="sk-ant-…"
-            autoComplete="off"
-          />
-          <button className="btn" onClick={saveClaudeKey}>
-            {t("save")}
-          </button>
-        </div>
-        <p className="muted small">{aiKeySet ? t("aiKeySet") : t("aiKeyMissing")}</p>
-
-        <p className="muted small">{t("aiSkillsHint")}</p>
-        {settings.aiSkills.map((s) => (
-          <div key={s.id} className="sig-item">
-            <div className="sig-head">
-              <label className="sig-name">
-                <span className="muted small">{t("aiSkillName")}</span>
-                <input
-                  value={s.name}
-                  onChange={(e) => patchAiSkill(s.id, { name: e.target.value })}
-                />
-              </label>
-              <button
-                className="icon-btn"
-                onClick={() => removeAiSkill(s.id)}
-                aria-label={t("delete")}
-                title={tip("delete")}
-              >
-                <TrashIcon size={18} />
-              </button>
-            </div>
-            <label className="setting-col">
-              <span className="muted small">{t("aiSkillPrompt")}</span>
-              <textarea
-                rows={3}
-                value={s.prompt}
-                onChange={(e) => patchAiSkill(s.id, { prompt: e.target.value })}
-              />
-            </label>
-          </div>
-        ))}
-        <button className="btn" onClick={addAiSkill}>
-          <PlusIcon size={18} /> {t("addAiSkill")}
-        </button>
-      </section>
       </>
       )}
 
@@ -969,6 +884,8 @@ export default function SettingsView({
       )}
 
       {tab === "taken" && <TodoSettings />}
+
+      {tab === "ai" && <AiSettings />}
       </div>
 
       {imapDialog && (

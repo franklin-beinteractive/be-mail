@@ -30,6 +30,11 @@ gebruiker zelf.
   Manager). Raken de webview/JS nooit; alleen de Rust-kern leest ze.
 - `src-tauri/src/config.rs` - niet-geheime Client-ID + Tenant-ID als JSON in de
   configmap van de gebruiker (`%APPDATA%\BE-Mail\config.json`).
+- `src-tauri/src/claude.rs` + `src-tauri/src/ai/` - AI-assistent (Claude API,
+  alleen vanuit Rust; sleutel in de keychain). `ai/pipeline.rs` verwerkt elke
+  60 s nieuwe mail op de achtergrond (alleen als het in Instellingen > AI aan
+  staat), `ai/store.rs` bewaart alles in een eigen `%APPDATA%\BE-Mail\ai.db`
+  (`ai-dev.db` in debug-builds). Plan en achtergrond: `docs/AI-PLAN.md`.
 - `src/` - React-frontend; roept de Rust-kern aan via `src/lib/api.ts`.
 
 ## Bekende valkuilen / gotchas

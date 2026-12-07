@@ -2,6 +2,7 @@
 //! The core acts as the "trusted backend": every Graph call and every token lives
 //! here, never in the webview.
 
+mod ai;
 mod auth;
 mod backend;
 mod cache;
@@ -35,6 +36,8 @@ pub fn run() {
             let _ = rustls::crypto::ring::default_provider().install_default();
             // Background poller for new-mail notifications.
             notifier::start(app.handle().clone());
+            // AI worker: triage and drafts for new mail (only when switched on).
+            ai::pipeline::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -70,7 +73,19 @@ pub fn run() {
             commands::company_mail,
             commands::claude_key_status,
             commands::set_claude_key,
-            commands::ai_reply,
+            ai::ai_get_settings,
+            ai::ai_save_settings,
+            ai::ai_set_lang,
+            ai::ai_overview,
+            ai::ai_message_info,
+            ai::ai_statuses,
+            ai::ai_analyze,
+            ai::ai_draft,
+            ai::ai_set_draft_state,
+            ai::ai_style,
+            ai::ai_save_style_notes,
+            ai::ai_sync_sent,
+            ai::ai_clear_data,
             commands::create_draft,
             commands::update_draft,
             commands::send_draft,

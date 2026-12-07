@@ -74,6 +74,10 @@ export default function App() {
   const update = useAppUpdate();
 
   useEffect(() => applySettings(settings), [settings]);
+  // Summaries and task texts of the AI follow the app language.
+  useEffect(() => {
+    api.aiSetLang(settings.lang).catch(() => {});
+  }, [settings.lang]);
 
   const setSettings = useCallback((patch: Partial<UiSettings>) => {
     setSettingsState((prev) => {

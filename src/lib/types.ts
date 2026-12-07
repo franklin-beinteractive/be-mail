@@ -330,3 +330,92 @@ export interface EventInput {
   reminderMinutes?: number | null;
   recurrence?: RecurrenceInput | null;
 }
+
+// ---- AI assistant (Rust: src-tauri/src/ai) ----
+
+export type AiStatus = "reply" | "action" | "info" | "done" | "newsletter" | "skipped";
+
+export interface AiSettings {
+  /** Master switch for background work (triage + automatic drafts). */
+  enabled: boolean;
+  /** Account ids whose new mail is processed in the background. */
+  accounts: string[];
+  triage: boolean;
+  autoDrafts: boolean;
+  draftModel: string;
+  monthlyLimitUsd: number;
+  /** Addresses or domains that never go to the AI. */
+  exclude: string[];
+  knownMinSent: number;
+  lang: string;
+}
+
+export interface AiTaskSuggestion {
+  title: string;
+  bullets: string[];
+  /** "YYYY-MM-DD" or "". */
+  dueDate: string;
+}
+
+export interface AiAnalysis {
+  messageId: string;
+  conversationId?: string | null;
+  status: AiStatus;
+  reason: string;
+  summary: string;
+  task?: AiTaskSuggestion | null;
+  suspicious: boolean;
+  known: boolean;
+  model: string;
+  createdAt: string;
+}
+
+export interface AiDraft {
+  messageId: string;
+  body: string;
+  model: string;
+  state: string;
+  createdAt: string;
+}
+
+export interface AiMessageInfo {
+  analysis: AiAnalysis | null;
+  draft: AiDraft | null;
+  known: boolean;
+}
+
+export interface AiStatusBadge {
+  status: AiStatus;
+  hasDraft: boolean;
+  hasTask: boolean;
+}
+
+export interface AiStyleProfile {
+  greeting: string;
+  addressForm: string;
+  tone: string;
+  length: string;
+  closing: string;
+  language: string;
+  traits: string[];
+}
+
+export interface AiStyleInfo {
+  scopeKey: string | null;
+  profile: AiStyleProfile | null;
+  sampleCount: number;
+  updatedAt: string | null;
+  contactNotes: string;
+  domainNotes: string;
+  globalNotes: string;
+  contactKey: string;
+  domainKey: string | null;
+  sentToContact: number;
+}
+
+export interface AiOverview {
+  usage: { costUsd: number; calls: number; drafts: number; analyses: number };
+  limitUsd: number;
+  limitReached: boolean;
+  sent: { accountId: string; count: number; fullDone: boolean; syncedAt: number }[];
+}

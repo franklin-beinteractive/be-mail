@@ -5,6 +5,12 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   Account,
   AccountFolders,
+  AiAnalysis,
+  AiMessageInfo,
+  AiOverview,
+  AiSettings,
+  AiStatusBadge,
+  AiStyleInfo,
   AccountsInfo,
   AppConfig,
   Attachment,
@@ -175,17 +181,29 @@ export const api = {
   // Afzender blokkeren via een inbox-regel.
   blockSender: (address: string) => invoke<void>("block_sender", { address }),
 
-  // AI-antwoorden (Claude). De API-sleutel leeft in de keychain (Rust-kern).
+  // AI assistant (Claude). The API key lives in the keychain (Rust core).
   claudeKeyStatus: () => invoke<boolean>("claude_key_status"),
   setClaudeKey: (key: string) => invoke<void>("set_claude_key", { key }),
-  aiReply: (input: {
-    stylePrompt: string;
-    userName: string;
-    lang: string;
-    from: string;
-    subject: string;
-    bodyText: string;
-  }) => invoke<string>("ai_reply", { ...input }),
+  aiGetSettings: () => invoke<AiSettings>("ai_get_settings"),
+  aiSaveSettings: (settings: AiSettings) => invoke<void>("ai_save_settings", { settings }),
+  aiSetLang: (lang: string) => invoke<void>("ai_set_lang", { lang }),
+  aiOverview: () => invoke<AiOverview>("ai_overview"),
+  aiMessageInfo: (messageId: string, address?: string) =>
+    invoke<AiMessageInfo>("ai_message_info", { messageId, address: address ?? null }),
+  aiStatuses: (ids: string[]) =>
+    invoke<Record<string, AiStatusBadge>>("ai_statuses", { ids }),
+  aiAnalyze: (messageId: string) => invoke<AiAnalysis>("ai_analyze", { messageId }),
+  /** A reply in the user's own style. keep = store it as the draft card. */
+  aiDraft: (messageId: string, instruction: string | null, keep: boolean) =>
+    invoke<string>("ai_draft", { messageId, instruction, keep }),
+  aiSetDraftState: (messageId: string, state: "used" | "dismissed") =>
+    invoke<void>("ai_set_draft_state", { messageId, state }),
+  aiStyle: (address: string, relearn = false) =>
+    invoke<AiStyleInfo>("ai_style", { address, relearn }),
+  aiSaveStyleNotes: (scopeKey: string, notes: string) =>
+    invoke<void>("ai_save_style_notes", { scopeKey, notes }),
+  aiSyncSent: () => invoke<number>("ai_sync_sent"),
+  aiClearData: () => invoke<void>("ai_clear_data"),
 
   // Agenda
   listEvents: (start: string, end: string) =>

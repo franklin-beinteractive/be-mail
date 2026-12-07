@@ -1,7 +1,11 @@
 // "Taak maken" on an open mail: the subject becomes the card title, the
 // project is suggested from the sender's domain and the card keeps a link to
-// the mail. Enter saves, Esc closes.
-import { useMemo, useState } from "react";
+// the mail. When the AI analysed the mail, its suggested title, summary and
+// deadline fill the form instead; "Fill in with AI" asks for that analysis.
+// Enter saves, Esc closes.
+import { useEffect, useMemo, useState } from "react";
+import { api } from "../../lib/api";
+import { taskNote, type TaskPrefill } from "../AiPanel";
 import { useApp } from "../../lib/ctx";
 import {
   COLORS,
@@ -18,6 +22,8 @@ export default function TaskFromMail({
   initialTitle,
   accountId,
   ownDomains,
+  prefill,
+  aiAllowed = true,
   onClose,
 }: {
   message: Message;
@@ -25,6 +31,10 @@ export default function TaskFromMail({
   initialTitle: string;
   accountId: string;
   ownDomains: string[];
+  /** Values from the AI analysis (title, description, follow-up date). */
+  prefill?: TaskPrefill | null;
+  /** False on accounts the AI assistant does not cover (IMAP for now). */
+  aiAllowed?: boolean;
   onClose: () => void;
 }) {
   const { t, notify } = useApp();
@@ -44,10 +54,49 @@ export default function TaskFromMail({
       ? (data?.projects.find((p) => p.id === suggestion.projectId)?.name ?? "")
       : suggestion.newName;
 
-  const [title, setTitle] = useState(initialTitle);
+  const [title, setTitle] = useState(prefill?.title || initialTitle);
+  const [note, setNote] = useState(prefill?.note ?? "");
+  const [hasKey, setHasKey] = useState(false);
+  const [filling, setFilling] = useState(false);
+  // Fields the user typed in are never overwritten by a late AI answer.
+  const [touched, setTouched] = useState(false);
   const [project, setProject] = useState<string | null>(null);
   const [columnId, setColumnId] = useState<number | null>(null);
-  const [followUp, setFollowUp] = useState("");
+  const [followUp, setFollowUp] = useState(prefill?.followUp ?? "");
+
+  useEffect(() => {
+    if (!aiAllowed) return;
+    api.claudeKeyStatus().then(setHasKey).catch(() => {});
+    if (prefill) return;
+    // Opened from the toolbar: use an analysis that is already there.
+    api
+      .aiMessageInfo(message.id)
+      .then((info) => {
+        const a = info.analysis;
+        if (a?.task && !touched) applyAi(a.task.title, taskNote(a.summary, a.task.bullets), a.task.dueDate);
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [message.id]);
+
+  function applyAi(aiTitle: string, aiNote: string, due: string) {
+    if (aiTitle) setTitle(aiTitle);
+    if (aiNote) setNote(aiNote);
+    if (due) setFollowUp(due);
+  }
+
+  async function fillWithAi() {
+    setFilling(true);
+    try {
+      const a = await api.aiAnalyze(message.id);
+      if (a.task) applyAi(a.task.title, taskNote(a.summary, a.task.bullets), a.task.dueDate);
+      else applyAi("", a.summary, "");
+    } catch (e) {
+      notify(String(e), "error");
+    } finally {
+      setFilling(false);
+    }
+  }
   const [busy, setBusy] = useState(false);
 
   const projectText = project ?? suggestedName;
@@ -73,7 +122,7 @@ export default function TaskFromMail({
         projectId,
         columnId: columnId ?? data.columns[0]?.id ?? null,
         followUp: followUp || null,
-        note: "",
+        note,
         mail: {
           accountId,
           messageId: message.id,
@@ -115,7 +164,27 @@ export default function TaskFromMail({
         <div className="dialog-body">
           <label className="row">
             <span>{t("todoTitle")}</span>
-            <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={onEnter} />
+            <input
+              autoFocus
+              value={title}
+              onChange={(e) => {
+                setTouched(true);
+                setTitle(e.target.value);
+              }}
+              onKeyDown={onEnter}
+            />
+          </label>
+          <label className="row row-top">
+            <span>{t("todoDescription")}</span>
+            <textarea
+              rows={4}
+              value={note}
+              onChange={(e) => {
+                setTouched(true);
+                setNote(e.target.value);
+              }}
+              placeholder={t("todoDescriptionHint")}
+            />
           </label>
           <label className="row">
             <span>{t("todoProject")}</span>
@@ -165,6 +234,12 @@ export default function TaskFromMail({
           </p>
         </div>
         <footer className="dialog-foot">
+          {hasKey && (
+            <button className="btn" onClick={() => void fillWithAi()} disabled={filling || busy}>
+              ✨ {filling ? t("aiFilling") : t("aiFillTask")}
+            </button>
+          )}
+          <span className="spacer" />
           <button className="btn" onClick={onClose}>
             {t("cancel")}
           </button>

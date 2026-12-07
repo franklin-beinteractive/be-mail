@@ -294,6 +294,23 @@ impl SearchQuery {
     }
 }
 
+/// A sent message for the AI style index: only the user's own text.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SentItem {
+    pub id: String,
+    #[serde(default)]
+    pub subject: Option<String>,
+    #[serde(default)]
+    pub sent_date_time: Option<String>,
+    #[serde(default)]
+    pub to_recipients: Option<Vec<Recipient>>,
+    #[serde(default)]
+    pub cc_recipients: Option<Vec<Recipient>>,
+    #[serde(default)]
+    pub unique_body: Option<ItemBody>,
+}
+
 /// Eén pagina berichten voor de frontend.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

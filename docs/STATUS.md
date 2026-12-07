@@ -3,7 +3,45 @@
 > Waar zijn we gebleven? Dit document wordt bij elke afgeronde stap bijgewerkt.
 > De wensenlijst zelf staat in [FEATURES.md](FEATURES.md); dit is de *werkelijke* stand.
 
-**Laatst bijgewerkt:** 2026-12-01 - **Takenbord: geen kaartkleur meer.**
+**Laatst bijgewerkt:** 2026-12-07 - **AI-assistent (fase 0-2 uit
+`docs/AI-PLAN.md`).** Nog niet gecommit; nog niet met een echte
+Claude-sleutel getest (er staat geen sleutel in de keychain).
+- **Fundering:** `claude.rs` is een generieke client (structured output,
+  prompt caching, usage en kosten, server-side fallback voor Opus/Sonnet).
+  Module `src-tauri/src/ai/` met een eigen `ai.db`. Alleen zichtbare tekst
+  gaat naar Claude (verborgen CSS, commentaar en zero-width tekens eruit), de
+  mail staat tussen `<untrusted_email>`-tags, geen tools, en een vlag
+  `suspicious_instructions` geeft een waarschuwing in het paneel.
+- **Instellingen > AI** (nieuw tabblad): achtergrondverwerking aan/uit
+  (standaard uit), per account, triage, automatische concepten, model voor
+  concepten (Opus 5.5 standaard, Sonnet 5.5), maandbudget (alleen voor
+  achtergrondwerk), uitsluitlijst, verzonden-index per account met "Nu
+  bijwerken", "AI-gegevens wissen". De sleutel en de AI-antwoordstijlen zijn
+  hierheen verhuisd.
+- **Achtergrond** (`ai/pipeline.rs`, elke 60 s): verzonden mail indexeren
+  (elke 10 min), nieuwe inbox-mail van de laatste 48 uur triëren (Haiku 5.5:
+  status, reden, samenvatting, taakvoorstel met datum) en bij een bekende
+  afzender (min. 2 verzonden mails in 12 maanden) met status beantwoorden
+  of actie een concept schrijven in jouw stijl. Concepten blijven in
+  BE-Mail (niet in Outlook Concepten), ongebruikte gaan na 7 dagen weg.
+- **Leesvenster:** AI-strip boven de mail (`AiPanel.tsx`): status + reden,
+  samenvatting, "Taak maken" (vult het taakvenster voor, maakt nooit zelf een
+  taak), concept met Openen / Korter / Formeler / Vriendelijker / Andere
+  versie / Weggooien, knop Schrijfstijl (`AiStyleDialog.tsx`: geleerd
+  profiel per persoon, domein of algemeen, plus eigen notities die voorgaan).
+  In de lijst een badge (✎ concept, ↩ beantwoorden, ! actie) en een filter
+  "Te beantwoorden".
+- **Taakvenster:** omschrijving-veld en knop "Invullen met AI".
+- **Alleen Office 365** (antwoord op open vraag 6): achtergrond, AI-strip,
+  badges, filter, Schrijfstijl, verzonden-index en "Invullen met AI" zijn er
+  niet bij IMAP-accounts (Rust weigert met een melding, `assistant_ctx` in
+  `ai/mod.rs`). Het menu AI-antwoord werkt bij IMAP wel, alleen zonder je
+  stijl te leren. De IMAP-tak van `sync_sent` blijft staan voor later.
+- Getest: cargo test (59), clippy, tsc, browser-harness met nepdata (licht,
+  donker, smal, worst case) en de echte app (tabblad AI rendert, paneel
+  blijft zonder sleutel verborgen).
+
+**Eerder op 2026-12-01 - Takenbord: geen kaartkleur meer.**
 De gekleurde band boven een kaart (en in de open kaart) en de kleurkiezer in
 de kaart zijn weg; een kaart krijgt alleen nog een project (met gekleurd
 bolletje). Een kaart waarvan de opvolgdatum vandaag is, krijgt een oranje
