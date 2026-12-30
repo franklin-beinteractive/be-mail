@@ -3,7 +3,19 @@
 > Waar zijn we gebleven? Dit document wordt bij elke afgeronde stap bijgewerkt.
 > De wensenlijst zelf staat in [FEATURES.md](FEATURES.md); dit is de *werkelijke* stand.
 
-**Laatst bijgewerkt:** 2026-12-30 - **Opmaak in concepten via MCP (release
+**Laatst bijgewerkt:** 2026-12-30 - **Leesvenster rustiger (nog niet
+uitgebracht).** Op verzoek van Franklin: de balk "Alles met <bedrijf>" met
+"wacht op jou" maakte het lezen verwarrender en is weg, net als het ophalen van
+gespreksdelen uit andere mappen en de maplabels. De geopende mail staat
+bovenaan; alleen mails van hetzelfde gesprek die al in de open lijst staan,
+zijn ingeklapte kaarten. Het zoeken naar andere mails van dezelfde klant is
+teruggezet in een rustige vorm (`ContactMail.tsx`): een regel "Andere
+gesprekken met <naam>" die pas zoekt als je klikt en als menu over de mail
+opent. Altijd dicht bij een nieuwe mail, geen tellers, geen "wacht op jou".
+`get_conversation` blijft voor de mail-link van een taak en voor
+`list_conversation` via MCP.
+
+**Eerder op 2026-12-30 - Opmaak in concepten via MCP (release
 0.3.6).** Concepten van een AI-app houden nu vet (`**tekst**`),
 opsommingen, genummerde lijsten (ook doorgenummerd na een kop) en
 ingesprongen punten. `mcp/format.rs` maakt de HTML; al het andere blijft
@@ -290,7 +302,9 @@ opslaan van een bericht als .eml (#12; geldig RFC822, bijlage inbegrepen).
     bij een verplaatste vergadering echt gevuld is, en bij een terugkerende
     vergadering of het eigen item niet dubbel in de dagweergave staat.
 
-- **Gesprekken bij elkaar (2026-11-16, stap 1 + 2 van 3)**: (in 0.3.0;
+- **Gesprekken bij elkaar (2026-11-16)** - **op 2026-12-30 grotendeels
+  verwijderd**: stap 1 en "wacht op jou" zijn weg, stap 2 zoekt alleen nog na
+  een klik, stap 3 vervalt. Niet opnieuw bouwen zonder overleg. Zo werkte het: (in 0.3.0;
   in de echte app nagelopen tegen Office 365 op 2026-11-17)
   - Stap 1 - volledig gesprek: het leesvenster haalt het hele gesprek op uit
     alle mappen (`get_conversation`), dus ook je antwoorden uit Verzonden items
@@ -314,8 +328,6 @@ opslaan van een bericht als .eml (#12; geldig RFC822, bijlage inbegrepen).
     treffers (het maximum); mogelijk matcht Exchange ook op het woord in
     namen/tekst, zodat interne mails over het project meekomen. Open vraag
     aan Franklin: de balk bij collega's (eigen domein) weglaten?
-  - **Stap 3 (later):** handmatig koppelen/losmaken. Afgesproken: koppeling
-    mag op de server (Office 365: verborgen eigenschap op de mail).
 
 - **Beveiligings- en snelheidsronde (2026-11-16)**: (in 0.3.0; Office 365
   nagelopen in de echte app, IMAP/CalDAV nog niet tegen een echte server)

@@ -209,3 +209,10 @@ export function htmlToText(html: string): string {
   const doc = new DOMParser().parseFromString(withBreaks, "text/html");
   return (doc.body.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim();
 }
+
+/** Strips reply/forward prefixes, also the Dutch and German ones Outlook
+ *  writes ("Antw:", "Doorst:", "AW:", "WG:") and stacked ones
+ *  ("RE: Antw: RE: Offerte" -> "Offerte"). */
+export function stripPrefix(s: string): string {
+  return s.replace(/^\s*((re|fw|fwd|antw|doorst|aw|wg)\s*:\s*)+/i, "");
+}

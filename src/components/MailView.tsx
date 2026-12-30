@@ -11,7 +11,6 @@ import type {
   AiStatusBadge,
   Attachment,
   CalendarEvent,
-  CompanyMail,
   InviteDetails,
   MailFolder,
   Message,
@@ -28,6 +27,7 @@ import {
   senderAddress,
   senderName,
   shortDate,
+  stripPrefix,
 } from "../lib/format";
 import {
   HIDEABLE_FOLDERS,
@@ -37,6 +37,7 @@ import {
 } from "../lib/settings";
 import Avatar from "./Avatar";
 import ComposeDialog, { type ComposeInitial } from "./ComposeDialog";
+import ContactMail from "./ContactMail";
 import InviteCard, { dayWindow } from "./InviteCard";
 import {
   ArchiveIcon,
@@ -1547,146 +1548,31 @@ export default function MailView({
     return order;
   }, [shown]);
 
-  // Bring the opened message into view. The scroll area (.thread) stays the
-  // same element when switching messages, so without this a newly opened
-  // message starts at the previous one's scroll position.
-  //
-  // The earlier messages of the conversation sit above it. Scrolling the open
-  // card all the way to the top hid them completely (you could not tell there
-  // was more), so up to 40% of the pane stays for that context. Runs again
-  // when the full conversation arrives and adds cards above.
-  // (The effect itself sits below `convo`, which it depends on.)
+  // Put the opened message at the top of the view. The scroll area (.thread)
+  // stays the same element when switching messages, so without this a newly
+  // opened message starts at the previous one's scroll position.
   const openCardRef = useRef<HTMLElement>(null);
-
-  // The whole conversation of the open message, fetched from every folder
-  // (your replies in Sent Items, older parts in Archive). Until it arrives -
-  // or when it fails - the thread falls back to what the list has loaded.
-  const convKey = selected?.conversationId ?? "";
-  const [fullConvo, setFullConvo] = useState<{ key: string; items: Message[] } | null>(null);
-  useEffect(() => {
-    if (!convKey) return;
-    let alive = true;
-    api
-      .getConversation(convKey)
-      .then((items) => {
-        if (alive) setFullConvo({ key: convKey, items });
-      })
-      .catch(() => {
-        /* fallback: the loaded list */
-      });
-    return () => {
-      alive = false;
-    };
-    // Also refetched per opened message, so a reply you just sent shows up.
-  }, [convKey, selected?.id]);
-
-  /** The conversation around the open message, oldest first: the loaded
-   *  list plus everything the full fetch found in other folders. */
-  const convo = useMemo(() => {
-    if (!selected) return [];
-    const key = selected.conversationId || selected.id;
-    // List items first: they carry local changes (read/flag) right away.
-    const byId = new Map<string, Message>();
-    for (const m of shown) {
-      if ((m.conversationId || m.id) === key) byId.set(m.id, m);
-    }
-    if (fullConvo && fullConvo.key === selected.conversationId) {
-      for (const m of fullConvo.items) if (!byId.has(m.id)) byId.set(m.id, m);
-    }
-    if (!byId.has(selected.id)) byId.set(selected.id, selected);
-    return [...byId.values()].sort(
-      (a, b) =>
-        new Date(a.receivedDateTime ?? 0).getTime() -
-        new Date(b.receivedDateTime ?? 0).getTime()
-    );
-  }, [selected, shown, fullConvo]);
-
-  // Scroll the open card into view (see openCardRef above).
   useEffect(() => {
     const el = openCardRef.current;
     const box = el?.parentElement;
     if (!el || !box) return;
-    // Position of the open card inside the scroll content; works regardless
-    // of positioning.
-    const openTop =
-      el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-    box.scrollTop = Math.max(0, openTop - box.clientHeight * 0.4);
-  }, [selected?.id, convo.length]);
+    // Difference between the two top edges; works regardless of positioning.
+    box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }, [selected?.id]);
 
-  /** Folder name for a message that lives somewhere else than the open
-   *  folder ("Verzonden items", "Archief"); empty when it is right here. */
-  function otherFolderName(m: Message): string {
-    const id = m.parentFolderId;
-    if (!id || id === folderId) return "";
-    return folders.find((f) => f.id === id)?.displayName ?? "";
-  }
-
-  // ---- Everything with this company ----
-
-  /** The other party of the open message: the sender, or - for a message
-   *  you sent yourself - the first recipient who is not you. */
-  const ownAddress = (account?.mail ?? "").toLowerCase();
-  const counterpart = useMemo(() => {
-    if (!selected) return "";
-    const from = (selected.from?.emailAddress?.address ?? "").toLowerCase();
-    if (from && from !== ownAddress) return from;
-    return (
-      [...(selected.toRecipients ?? []), ...(selected.ccRecipients ?? [])]
-        .map((r) => (r.emailAddress?.address ?? "").toLowerCase())
-        .find((a) => a && a !== ownAddress) ?? ""
+  /** The conversation around the open message, oldest first. Only what the
+   *  list has loaded: nothing is searched for in other folders. */
+  const convo = useMemo(() => {
+    if (!selected) return [];
+    const key = selected.conversationId || selected.id;
+    const items = shown.filter((m) => (m.conversationId || m.id) === key);
+    if (!items.some((m) => m.id === selected.id)) items.push(selected);
+    return items.sort(
+      (a, b) =>
+        new Date(a.receivedDateTime ?? 0).getTime() -
+        new Date(b.receivedDateTime ?? 0).getTime()
     );
-  }, [selected, ownAddress]);
-
-  // Results per account + address, kept for two minutes: clicking through
-  // the mails of one customer should not search the mailbox every time.
-  const companyCache = useRef(new Map<string, { at: number; data: CompanyMail | null }>());
-  const companyKey = counterpart ? `${activeId}|${counterpart}` : "";
-  const [company, setCompany] = useState<{ key: string; data: CompanyMail | null } | null>(null);
-  useEffect(() => {
-    if (!companyKey) return;
-    const hit = companyCache.current.get(companyKey);
-    if (hit && Date.now() - hit.at < 120_000) {
-      setCompany({ key: companyKey, data: hit.data });
-      return;
-    }
-    let alive = true;
-    api
-      .companyMail(counterpart)
-      .then((data) => {
-        companyCache.current.set(companyKey, { at: Date.now(), data });
-        if (alive) setCompany({ key: companyKey, data });
-      })
-      .catch(() => {
-        /* no panel; the mail itself still reads fine */
-      });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyKey]);
-
-  /** The company's mail grouped per conversation, most recent activity
-   *  first. "Waiting" = the last message in it is not from you. */
-  const companyThreads = useMemo(() => {
-    const data = company && company.key === companyKey ? company.data : null;
-    if (!data) return [];
-    const groups = new Map<string, { key: string; latest: Message; count: number }>();
-    for (const m of data.messages) {
-      const key = m.conversationId || m.id;
-      const g = groups.get(key);
-      // Messages arrive newest first, so the first one seen is the latest.
-      if (g) g.count += 1;
-      else groups.set(key, { key, latest: m, count: 1 });
-    }
-    return [...groups.values()].map((g) => ({
-      ...g,
-      waiting:
-        (g.latest.from?.emailAddress?.address ?? "").toLowerCase() !== ownAddress,
-    }));
-  }, [company, companyKey, ownAddress]);
-  const companyLabel = company?.key === companyKey ? company.data?.key ?? "" : "";
-  const companyWaiting = companyThreads.filter((g) => g.waiting).length;
-  const companyOpen = !!settings.companyPanelOpen;
+  }, [selected, shown]);
 
   // ---- Meeting messages: when/where + your calendar that day ----
 
@@ -2748,74 +2634,14 @@ export default function MailView({
           />
         ) : (
           <>
-        {/* Everything with this company: all recent conversations with the
-            other party's domain (or the person, for gmail.com and the like),
-            so a reply on the "wrong" mail is still one click away. Hidden
-            when there is nothing besides the open conversation. */}
-        {selected && companyThreads.length > 1 && (
-          <div className={"company" + (companyOpen ? " open" : "")}>
-            <button
-              className="company-bar"
-              aria-expanded={companyOpen}
-              onClick={() => setSettings({ companyPanelOpen: !companyOpen })}
-              title={tip(company?.data?.scope === "address" ? "tipCompanyPerson" : "tipCompany")}
-            >
-              <span className="company-title">
-                {t(company?.data?.scope === "address" ? "companyPerson" : "companyAll")}{" "}
-                <strong>{companyLabel}</strong>
-              </span>
-              <span className="company-stats">
-                {companyThreads.length} {t("conversationsLabel")}
-                {companyWaiting > 0 && (
-                  <span className="company-waiting">
-                    {" · "}
-                    {companyWaiting} {t("waitingOnYou")}
-                  </span>
-                )}
-              </span>
-              <span className="company-chevron" aria-hidden="true">
-                {companyOpen ? "▴" : "▾"}
-              </span>
-            </button>
-            {companyOpen && (
-              <ul className="company-list">
-                {companyThreads.map((g) => {
-                  const current = g.key === (selected.conversationId || selected.id);
-                  return (
-                    <li key={g.key}>
-                      <button
-                        className={"company-row" + (current ? " current" : "")}
-                        aria-current={current || undefined}
-                        onClick={() => {
-                          if (!current) void openMessage(g.latest);
-                        }}
-                      >
-                        <span className="cr-top">
-                          <span className="cr-subject">
-                            {stripPrefix(g.latest.subject ?? "") || t("noSubject")}
-                          </span>
-                          <span className="cr-side">
-                            {g.waiting && <span className="cr-waiting">{t("waitingOnYou")}</span>}
-                            {g.count > 1 && <span className="cr-count">{g.count}</span>}
-                            <span
-                              className="tc-date"
-                              title={longDateTime(g.latest.receivedDateTime, settings.lang)}
-                            >
-                              {shortDate(g.latest.receivedDateTime, settings.lang)}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="cr-from">
-                          {senderName(g.latest.from?.emailAddress)}
-                          {otherFolderName(g.latest) && ` · ${otherFolderName(g.latest)}`}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+        {selected && (
+          <ContactMail
+            key={selected.id}
+            message={selected}
+            accountId={activeId ?? ""}
+            ownAddress={account?.mail ?? ""}
+            onOpen={(m) => void openMessage(m)}
+          />
         )}
         {!selected ? (
           <div className="reader-empty">{t("selectMessage")}</div>
@@ -2842,10 +2668,6 @@ export default function MailView({
                       <span className="tc-side">
                         {/* Een ingeklapt bericht met bijlage gaf niets prijs. */}
                         {cm.hasAttachments && <PaperclipIcon size={13} />}
-                        {/* Gathered from another folder: say where it lives. */}
-                        {otherFolderName(cm) && (
-                          <span className="tc-folder">{otherFolderName(cm)}</span>
-                        )}
                         <span
                           className="tc-date"
                           title={longDateTime(cm.receivedDateTime, settings.lang)}
@@ -2881,9 +2703,6 @@ export default function MailView({
                   </span>
                   <div className="muted small">
                     {longDateTime(selected.receivedDateTime, settings.lang)}
-                    {otherFolderName(selected) && (
-                      <span className="tc-folder">{otherFolderName(selected)}</span>
-                    )}
                   </div>
                   {/* Aan wie ging dit bericht? In een gesprek is dat het
                       verschil tussen "aan mij" en "ik zat in de CC". */}
@@ -3166,13 +2985,6 @@ export default function MailView({
       )}
     </div>
   );
-}
-
-/** Strips reply/forward prefixes, also the Dutch and German ones Outlook
- *  writes ("Antw:", "Doorst:", "AW:", "WG:") and stacked ones
- *  ("RE: Antw: RE: Offerte" -> "Offerte"). */
-function stripPrefix(s: string): string {
-  return s.replace(/^\s*((re|fw|fwd|antw|doorst|aw|wg)\s*:\s*)+/i, "");
 }
 
 function joinAddresses(rs?: Recipient[] | null): string {
