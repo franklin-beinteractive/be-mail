@@ -9,7 +9,8 @@
 volgende keer opslaan. Opslaan gaat bovendien na elkaar: sluiten en verzenden
 wachten op een autosave die nog loopt. Getest met een nagebootste IMAP-server
 (cargo test) en het opstelvenster tegen een nagebootste mailbox; **niet** tegen
-een echte IMAP-server (er is geen IMAP-account gekoppeld).
+een echte IMAP-server (er is geen IMAP-account gekoppeld). Rust is bijgewerkt
+naar 1.101 (de dependency-update vraagt minimaal 1.97).
 
 **Eerder op 2026-12-29 - Toegang voor AI-apps (MCP).** Claude Code (of een andere MCP-app) kan via de
 draaiende BE-Mail zoeken, een mail of gesprek lezen, adressen opzoeken en

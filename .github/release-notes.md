@@ -1,4 +1,44 @@
-**New in 0.3.4**
+**New in 0.3.5**
+
+An AI assistant that reads new mail along with you and writes drafts in
+your own style, and access to your mail for apps like Claude Code. Nothing
+is ever sent without your click.
+
+Mail:
+
+- **AI assistant.** With your own Claude API key, a strip above an open
+  mail shows what it asks of you, a short summary and a suggested task.
+  A badge in the list marks mail that needs a reply or an action, and a
+  filter shows only the mail you still have to answer.
+- **Drafts in your style.** The assistant learns from your sent mail how
+  you write to each contact and prepares a reply for senders you know.
+  Make it shorter, friendlier or more formal with one click, or give your
+  own notes per person, per company or for all your mail.
+- **No more duplicate drafts on IMAP accounts.** Every automatic save left
+  another copy in your drafts folder. Now there is one, and it is gone
+  once you send the mail.
+- **Closing keeps your last words.** Text you typed while a draft was
+  being saved could get lost when you closed the window right after.
+
+Tasks:
+
+- **Fill in with AI.** When you make a task from a mail, Claude can fill in
+  the title, description and date for you.
+
+Settings:
+
+- **New AI tab.** Working in the background is off until you switch it on,
+  per account and with a monthly budget. Mail from addresses and domains on
+  the exclusion list never goes to the AI. Office 365 accounts only.
+- **Access for AI apps (MCP).** Let Claude Code or another AI app search
+  and read your mail, look up addresses and prepare drafts while BE-Mail
+  is open. It cannot send, delete or move anything. Off by default; the
+  AI tab shows how to connect. Office 365 accounts only.
+
+Updated: Tauri 2.13.1, lettre and serde_json (security fixes) and other
+minor dependencies.
+
+**From 0.3.4**
 
 Cards on the task board are coloured by their date instead of by hand.
 
