@@ -189,6 +189,12 @@ export const api = {
   mcpInfo: () => invoke<McpInfo>("mcp_info"),
   mcpSaveSettings: (enabled: boolean, accounts: string[]) =>
     invoke<void>("mcp_save_settings", { enabled, accounts }),
+  gitworkflowSaveSettings: (enabled: boolean, accounts: string[]) =>
+    invoke<void>("gitworkflow_save_settings", { enabled, accounts }),
+  /** Opens the conversation as a job proposal in GitWorkflow; false when that
+   *  is not running. */
+  gitworkflowSend: (accountId: string, conversationId: string, subject: string) =>
+    invoke<boolean>("gitworkflow_send", { accountId, conversationId, subject }),
   /** Font and signatures for drafts an AI app makes. */
   mcpSetComposeStyle: (style: {
     fontCss: string;

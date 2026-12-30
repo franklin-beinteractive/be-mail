@@ -41,6 +41,11 @@ gebruiker zelf.
   zoeken, lezen, adressen en concepten; er is bewust **geen** tool die
   verstuurt, verwijdert of verplaatst. Instellingen in
   `%APPDATA%\BE-Mail\mcp.json` (`mcp-dev.json` in debug-builds).
+- `src-tauri/src/mcp/gitworkflow.rs` - toegang voor GitWorkflow over dezelfde
+  pipe, met een eigen schakelaar: inbox, gesprek, bijlagen en de categorie
+  `GitWorkflow` op een opgepakte mail. Een AI-app komt hier niet bij, want de
+  bridge vult `Request::app` nooit in. Verandert er iets aan de antwoorden,
+  pas dan ook `src-tauri/src/bemail.rs` in GitWorkflow aan.
 - `src/` - React-frontend; roept de Rust-kern aan via `src/lib/api.ts`.
 
 ## Bekende valkuilen / gotchas

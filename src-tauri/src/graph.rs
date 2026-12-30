@@ -18,6 +18,22 @@ const MSG_SELECT: &str = "id,subject,from,toRecipients,ccRecipients,bccRecipient
 /// panel, and it keeps one click from pulling in a whole mailbox.
 const GATHER_TOP: u32 = 100;
 
+/// Messages of one conversation with their text, as one answer.
+const THREAD_TOP: &str = "50";
+
+/// A message with what a list of messages leaves out.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadMessage {
+    #[serde(flatten)]
+    pub message: Message,
+    #[serde(default)]
+    pub internet_message_id: Option<String>,
+    /// The body without what it quotes of earlier messages.
+    #[serde(default)]
+    pub unique_body: Option<ItemBody>,
+}
+
 pub struct GraphClient {
     token: String,
     http: reqwest::Client,
@@ -866,6 +882,35 @@ impl GraphClient {
         self.expect_ok(resp).await
     }
 
+    // ---- For GitWorkflow (mcp/gitworkflow.rs) ----
+
+    /// Search in every folder but Deleted Items and Junk, newest first.
+    pub async fn find_mail(&self, query: &str, top: u32) -> Result<MessagesPage> {
+        let mut page = self.search_messages(query, top, None).await?;
+        page.messages = self.keep_relevant(page.messages).await;
+        Ok(page)
+    }
+
+    /// A conversation as [`Self::conversation`] gives it, with the text of
+    /// every message: in full, and the part that is new in it.
+    pub async fn thread(&self, conversation_id: &str) -> Result<Vec<ThreadMessage>> {
+        let filter = format!("conversationId eq '{}'", conversation_id.replace('\'', "''"));
+        let select = format!("{MSG_SELECT},internetMessageId,body,uniqueBody");
+        let resp = self
+            .http
+            .get(format!("{BASE}/me/messages"))
+            .bearer_auth(&self.token)
+            .query(&[("$filter", filter.as_str()), ("$select", select.as_str()), ("$top", THREAD_TOP)])
+            .send()
+            .await
+            .context("Netwerkfout richting Office 365")?;
+        let list: GraphList<ThreadMessage> = self.parse(resp).await?;
+        let mut all: std::collections::HashMap<String, ThreadMessage> =
+            list.value.into_iter().map(|t| (t.message.id.clone(), t)).collect();
+        let kept = self.keep_relevant(all.values().map(|t| t.message.clone()).collect()).await;
+        Ok(kept.iter().filter_map(|m| all.remove(&m.id)).collect())
+    }
+
     // ---- Bijlagen ----
 
     /// Bijlage-metadata van een bericht (zonder inhoud - die kan groot zijn).
@@ -877,9 +922,13 @@ impl GraphClient {
         Ok(list.value)
     }
 
-    /// Downloadt een bijlage naar de Downloads-map en geeft het volledige pad terug.
-    pub async fn download_attachment(&self, message_id: &str, attachment_id: &str) -> Result<String> {
-        /// Antwoord van Graph mét inhoud (alleen fileAttachment heeft contentBytes).
+    /// Name and content (base64) of an attachment. Only a file has content: an
+    /// attached mail or a link to a file elsewhere has none.
+    pub async fn attachment_content(
+        &self,
+        message_id: &str,
+        attachment_id: &str,
+    ) -> Result<(Option<String>, Option<String>)> {
         #[derive(serde::Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Content {
@@ -891,7 +940,13 @@ impl GraphClient {
 
         let url = format!("{BASE}/me/messages/{message_id}/attachments/{attachment_id}");
         let att: Content = self.get_json(&url).await?;
-        let b64 = att.content_bytes.ok_or_else(|| {
+        Ok((att.name, att.content_bytes))
+    }
+
+    /// Downloads an attachment to the Downloads folder and returns the full path.
+    pub async fn download_attachment(&self, message_id: &str, attachment_id: &str) -> Result<String> {
+        let (name, content) = self.attachment_content(message_id, attachment_id).await?;
+        let b64 = content.ok_or_else(|| {
             anyhow::anyhow!("Deze bijlage is geen los bestand (bv. een bijgevoegde mail) en kan niet worden gedownload.")
         })?;
 
@@ -900,7 +955,7 @@ impl GraphClient {
             .decode(b64.as_bytes())
             .context("Kon de bijlage-inhoud niet decoderen")?;
 
-        crate::download::save_to_downloads(att.name.as_deref().unwrap_or("bijlage"), &bytes)
+        crate::download::save_to_downloads(name.as_deref().unwrap_or("bijlage"), &bytes)
     }
 
     /// Slaat het hele bericht op als .eml (ruwe MIME) in de Downloads-map en

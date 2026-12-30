@@ -47,6 +47,15 @@ export const TodoIcon = (p: Props) => (
     <path d="M11 6h9M11 12h9M11 18h9" />
   </Svg>
 );
+/** A branch, as in Git: hands the mail to GitWorkflow. */
+export const BranchIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M6 4v11" />
+    <circle cx="18" cy="6" r="3" />
+    <circle cx="6" cy="18" r="3" />
+    <path d="M18 9a9 9 0 0 1-9 9" />
+  </Svg>
+);
 export const SettingsIcon = (p: Props) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="3" />

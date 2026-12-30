@@ -7,6 +7,7 @@ import { useApp } from "../lib/ctx";
 import type { AiSkill } from "../lib/settings";
 import type { AiOverview, AiSettings as Settings, StoredAccount } from "../lib/types";
 import { PlusIcon, TrashIcon } from "./Icons";
+import GitWorkflowSettings from "./GitWorkflowSettings";
 import McpSettings from "./McpSettings";
 
 const MODEL_OPUS = "claude-opus-5-5";
@@ -227,6 +228,7 @@ export default function AiSettings() {
       </section>
 
       <McpSettings accounts={accounts} />
+      <GitWorkflowSettings accounts={accounts} />
 
       <section className="settings-block">
         <h2>{t("aiSentIndex")}</h2>

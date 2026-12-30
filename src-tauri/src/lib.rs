@@ -99,6 +99,8 @@ pub fn run() {
             mcp::mcp_info,
             mcp::mcp_save_settings,
             mcp::mcp_set_compose_style,
+            mcp::gitworkflow_save_settings,
+            mcp::gitworkflow::gitworkflow_send,
             commands::create_draft,
             commands::update_draft,
             commands::send_draft,

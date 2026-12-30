@@ -60,6 +60,7 @@ import {
   ReplyIcon,
   SearchIcon,
   SpamIcon,
+  BranchIcon,
   TodoIcon,
   TrashIcon,
 } from "./Icons";
@@ -293,6 +294,8 @@ export default function MailView({
   const [aiBusy, setAiBusy] = useState(false);
   // Is a Claude API key stored? Without one the AI strip stays hidden.
   const [aiKey, setAiKey] = useState(false);
+  // Accounts GitWorkflow may read (Settings > AI); empty while that is off.
+  const [gwAccounts, setGwAccounts] = useState<string[]>([]);
   // AI status per listed message id (badge in the list, "aireply" filter).
   const [aiBadges, setAiBadges] = useState<Record<string, AiStatusBadge>>({});
   const [allowImages, setAllowImages] = useState(false);
@@ -1504,7 +1507,20 @@ export default function MailView({
   // worker stores a new analysis or draft.
   useEffect(() => {
     api.claudeKeyStatus().then(setAiKey).catch(() => {});
+    api
+      .mcpInfo()
+      .then(({ gitworkflow: g }) => setGwAccounts(g.enabled ? g.accounts : []))
+      .catch(() => {});
   }, []);
+  async function sendToGitWorkflow(m: Message) {
+    if (!m.conversationId) return;
+    try {
+      const sent = await api.gitworkflowSend(activeId, m.conversationId, m.subject ?? "");
+      notify(t(sent ? "gwSent" : "gwNotOpen"), sent ? "info" : "error");
+    } catch (e) {
+      notify(String(e), "error");
+    }
+  }
   const listedIds = listed.map((m) => m.id).join("|");
   useEffect(() => {
     if (!listedIds || isImap) {
@@ -1881,6 +1897,16 @@ export default function MailView({
             >
               <TodoIcon size={18} /> <span className="btn-label">{t("todoFromMail")}</span>
             </button>
+            {gwAccounts.includes(activeId) && selected.conversationId && (
+              <button
+                className="btn"
+                onClick={() => void sendToGitWorkflow(selected)}
+                title={tip("tipGwSend")}
+                aria-label={t("gwSend")}
+              >
+                <BranchIcon size={18} /> <span className="btn-label">{t("gwSend")}</span>
+              </button>
+            )}
             {/* Your own quick actions (Settings -> Quick actions). An action
                 without a chosen folder/category is unfinished and gets no
                 button; otherwise there is a nameless button that can only

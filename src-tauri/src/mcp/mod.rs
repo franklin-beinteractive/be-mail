@@ -13,10 +13,15 @@
 //! deletes or moves anything. Access is off until it is switched on in
 //! Settings > AI, and then only covers the accounts ticked there. Senders on
 //! the AI exclusion list stay invisible here too.
+//!
+//! The same pipe serves GitWorkflow, the user's Git app, which shows the inbox
+//! and makes jobs of it: [`gitworkflow`], with a switch of its own.
 
 pub mod bridge;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod format;
+#[cfg_attr(not(windows), allow(dead_code))]
+pub mod gitworkflow;
 #[cfg(windows)]
 mod pipe;
 #[cfg(windows)]
@@ -36,6 +41,9 @@ const FOLDERS: &[&str] = &["inbox", "sentitems", "drafts", "archive", "deletedit
 /// One line from the bridge to the app.
 #[derive(Debug, Serialize, Deserialize)]
 struct Request {
+    /// Who asks, when it is not an AI client. The bridge never fills this in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app: Option<String>,
     tool: String,
     #[serde(default)]
     args: serde_json::Value,
@@ -46,6 +54,9 @@ struct Request {
 struct Response {
     ok: bool,
     text: String,
+    /// Why it was refused, for an app to act on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    code: Option<String>,
 }
 
 // ---- Settings and the drafts made here ----
@@ -59,6 +70,15 @@ struct Stored {
     accounts: Vec<String>,
     /// Drafts created over MCP: the only ones `update_draft` may touch.
     drafts: Vec<DraftRecord>,
+    gitworkflow: Grant,
+}
+
+/// What GitWorkflow may see.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Grant {
+    enabled: bool,
+    accounts: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -151,6 +171,7 @@ pub struct McpInfo {
     accounts: Vec<String>,
     /// The executable an AI client has to start (with the argument `mcp`).
     exe_path: String,
+    gitworkflow: Grant,
 }
 
 #[tauri::command]
@@ -163,7 +184,13 @@ pub fn mcp_info() -> McpInfo {
         exe_path: std::env::current_exe()
             .map(|p| p.display().to_string())
             .unwrap_or_default(),
+        gitworkflow: stored.gitworkflow,
     }
+}
+
+#[tauri::command]
+pub fn gitworkflow_save_settings(enabled: bool, accounts: Vec<String>) -> Result<(), String> {
+    update(|s| s.gitworkflow = Grant { enabled, accounts }).map_err(|e| format!("{e:#}"))
 }
 
 #[tauri::command]

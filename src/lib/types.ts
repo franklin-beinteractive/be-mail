@@ -344,6 +344,8 @@ export interface McpInfo {
   accounts: string[];
   /** What the AI app has to start, with the argument `mcp`. */
   exePath: string;
+  /** What GitWorkflow may see, apart from the AI apps. */
+  gitworkflow: { enabled: boolean; accounts: string[] };
 }
 
 export interface AiSettings {

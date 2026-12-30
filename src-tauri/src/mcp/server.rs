@@ -1,7 +1,7 @@
 //! The app's end of the pipe: one JSON request line per connection, one JSON
 //! response line back.
 
-use super::{pipe, tools, Request, Response};
+use super::{gitworkflow, pipe, tools, Request, Response};
 use std::io::{Error, Result};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -70,12 +70,18 @@ async fn handle(mut pipe: NamedPipeServer) {
         let _ = pipe.disconnect();
         return;
     };
-    let result = tokio::time::timeout(TOOL_TIMEOUT, tools::call(&request.tool, request.args))
-        .await
-        .unwrap_or_else(|_| Err("BE-Mail took too long to answer. Try again.".into()));
-    let response = match result {
-        Ok(text) => Response { ok: true, text },
-        Err(text) => Response { ok: false, text },
+    let response = match request.app.as_deref() {
+        None => for_ai(request).await,
+        Some(gitworkflow::APP) => tokio::select! {
+            response = for_gitworkflow(request) => response,
+            // It waits for a mail most of the time. Once it hung up, one that
+            // is sent now must not disappear into this pipe.
+            () = hung_up(&mut pipe) => {
+                let _ = pipe.disconnect();
+                return;
+            }
+        },
+        Some(other) => Response { ok: false, text: format!("Unknown app: {other}"), code: Some("unknown".into()) },
     };
     let mut line = serde_json::to_vec(&response).unwrap_or_default();
     line.push(b'\n');
@@ -83,13 +89,38 @@ async fn handle(mut pipe: NamedPipeServer) {
         let _ = pipe.flush().await;
         // Disconnecting drops what the client has not read yet, so wait until
         // it hangs up.
-        let mut sink = [0u8; 64];
-        let _ = tokio::time::timeout(READ_TIMEOUT, async {
-            while matches!(pipe.read(&mut sink).await, Ok(n) if n > 0) {}
-        })
-        .await;
+        let _ = tokio::time::timeout(READ_TIMEOUT, hung_up(&mut pipe)).await;
     }
     let _ = pipe.disconnect();
+}
+
+/// Ends when the other side does. It has nothing more to say by now, so
+/// whatever still comes in is dropped.
+async fn hung_up(pipe: &mut NamedPipeServer) {
+    let mut sink = [0u8; 64];
+    while matches!(pipe.read(&mut sink).await, Ok(n) if n > 0) {}
+}
+
+const TOO_LONG: &str = "BE-Mail took too long to answer. Try again.";
+
+async fn for_ai(request: Request) -> Response {
+    let result = tokio::time::timeout(TOOL_TIMEOUT, tools::call(&request.tool, request.args))
+        .await
+        .unwrap_or_else(|_| Err(TOO_LONG.into()));
+    match result {
+        Ok(text) => Response { ok: true, text, code: None },
+        Err(text) => Response { ok: false, text, code: None },
+    }
+}
+
+async fn for_gitworkflow(request: Request) -> Response {
+    let result = tokio::time::timeout(TOOL_TIMEOUT, gitworkflow::call(&request.tool, request.args))
+        .await
+        .unwrap_or_else(|_| Err(gitworkflow::Refusal { code: "failed", text: TOO_LONG.into() }));
+    match result {
+        Ok(value) => Response { ok: true, text: value.to_string(), code: None },
+        Err(e) => Response { ok: false, text: e.text, code: Some(e.code.into()) },
+    }
 }
 
 async fn read_line(pipe: &mut NamedPipeServer) -> Option<Vec<u8>> {

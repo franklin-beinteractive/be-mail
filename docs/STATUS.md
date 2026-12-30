@@ -24,6 +24,16 @@ zetten. Getest: cargo test (77), clippy en de echte app: een nieuw concept en
 een antwoordconcept gemaakt en bijgewerkt, en bekeken in BE-Mail en in
 klassiek Outlook. **Nog niet live getest:** de handtekening onder een concept.
 
+**Eerder op 2026-12-30 - Toegang voor GitWorkflow (nog niet uitgebracht).**
+GitWorkflow kan via de draaiende BE-Mail de inbox tonen, een gesprek met
+bijlagen lezen en er een opdracht van maken. Versturen, verwijderen en
+verplaatsen kan niet; het enige dat geschreven wordt, is de categorie
+`GitWorkflow` op een opgepakte mail.
+- **Instellingen > AI > Toegang voor GitWorkflow**: standaard uit, per account,
+  los van de toegang voor AI-apps. De uitsluitlijst geldt ook hier.
+- **Knop "Naar GitWorkflow"** in het leesvenster zet het gesprek daar klaar als
+  voorstel. Alleen zichtbaar als de toegang aan staat.
+
 **Eerder op 2026-12-30 - Dubbele IMAP-concepten opgelost, release
 0.3.5.** Op IMAP is elk bijgewerkt concept een nieuw bericht met een nieuw id;
 `update_draft` geeft dat id nu terug en het opstelvenster gebruikt het bij de

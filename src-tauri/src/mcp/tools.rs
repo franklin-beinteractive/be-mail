@@ -52,10 +52,7 @@ pub async fn call(tool: &str, args: Value) -> Answer {
         return Err(ACCESS_OFF.into());
     }
     let access = Access::new(&stored.accounts)?;
-    // Graph allows only four requests at a time per mailbox, shared with the
-    // app itself, and an AI client likes to send several calls at once.
-    static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _turn = ONE_AT_A_TIME.lock().await;
+    let _turn = turn().await;
     match tool {
         "list_accounts" => Ok(access.list()),
         "search_emails" => search(&access, parse(args)?).await,
@@ -69,12 +66,20 @@ pub async fn call(tool: &str, args: Value) -> Answer {
     }
 }
 
+/// Held while a call runs. Graph allows only four requests at a time per
+/// mailbox, shared with the app itself, and an AI client likes to send several
+/// calls at once.
+pub(super) async fn turn() -> tokio::sync::MutexGuard<'static, ()> {
+    static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    ONE_AT_A_TIME.lock().await
+}
+
 fn parse<T: DeserializeOwned>(args: Value) -> Result<T, String> {
     let args = if args.is_null() { json!({}) } else { args };
     serde_json::from_value(args).map_err(|e| format!("Invalid arguments: {e}"))
 }
 
-fn text_of(e: impl std::fmt::Display) -> String {
+pub(super) fn text_of(e: impl std::fmt::Display) -> String {
     format!("{e:#}")
 }
 
@@ -85,14 +90,14 @@ fn pretty(value: &Value) -> String {
 // ---- Accounts and exclusions ----
 
 /// The accounts the user ticked, and who must stay private.
-struct Access {
+pub(super) struct Access {
     config: config::AppConfig,
-    accounts: Vec<StoredAccount>,
+    pub(super) accounts: Vec<StoredAccount>,
     ai: AiSettings,
 }
 
 impl Access {
-    fn new(allowed: &[String]) -> Result<Self, String> {
+    pub(super) fn new(allowed: &[String]) -> Result<Self, String> {
         let config = config::load()
             .map_err(text_of)?
             .ok_or("BE-Mail has no account yet.")?;
@@ -110,7 +115,7 @@ impl Access {
     }
 
     /// The active account when it may be used, else the first one that may.
-    fn default_account(&self) -> &StoredAccount {
+    pub(super) fn default_account(&self) -> &StoredAccount {
         self.accounts
             .iter()
             .find(|a| Some(&a.id) == self.config.active_account.as_ref())
@@ -127,7 +132,7 @@ impl Access {
             .ok_or_else(|| format!("No access to account {wanted}. See list_accounts."))
     }
 
-    async fn client(&self, wanted: &Option<String>) -> Result<(GraphClient, &StoredAccount), String> {
+    pub(super) async fn client(&self, wanted: &Option<String>) -> Result<(GraphClient, &StoredAccount), String> {
         let account = self.account(wanted)?;
         let client = GraphClient::new(&self.config, &account.id).await.map_err(text_of)?;
         Ok((client, account))
@@ -143,7 +148,7 @@ impl Access {
     }
 
     /// Is anyone on the AI exclusion list part of this message?
-    fn is_private(&self, m: &Message) -> bool {
+    pub(super) fn is_private(&self, m: &Message) -> bool {
         people(m).any(|r| {
             r.email_address.address.as_deref().is_some_and(|a| self.ai.is_excluded(a))
         })
@@ -162,7 +167,7 @@ fn people(m: &Message) -> impl Iterator<Item = &Recipient> {
 // ---- Checks on arguments ----
 
 /// Graph message ids are URL-safe base64. Anything else never reaches a URL.
-fn message_id(id: &str) -> Result<&str, String> {
+pub(super) fn message_id(id: &str) -> Result<&str, String> {
     let id = id.trim();
     let safe = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '=');
     if id.is_empty() || id.len() > 1000 || !id.chars().all(safe) {
@@ -212,7 +217,7 @@ fn local_time(iso: &Option<String>) -> Option<String> {
 }
 
 /// A preview without its line breaks, which only cost space.
-fn one_line(preview: &str) -> String {
+pub(super) fn one_line(preview: &str) -> String {
     preview.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect()
 }
 

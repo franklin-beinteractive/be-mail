@@ -211,7 +211,7 @@ fn exchange(tool: &str, args: Value) -> Result<String, String> {
     let broken = |_| "The connection to BE-Mail was lost. Try again.".to_string();
 
     let mut pipe = connect()?;
-    let request = super::Request { tool: tool.to_string(), args };
+    let request = super::Request { app: None, tool: tool.to_string(), args };
     let mut line = serde_json::to_vec(&request).map_err(|e| e.to_string())?;
     line.push(b'\n');
     pipe.write_all(&line).and_then(|_| pipe.flush()).map_err(broken)?;
