@@ -1,4 +1,19 @@
-**New in 0.3.5**
+**New in 0.3.6**
+
+Drafts that Claude Code or another AI app prepares for you now keep their
+formatting.
+
+Mail:
+
+- **Lists and bold text in AI drafts.** Bullets, numbered lists, nested
+  items and bold text arrive as real formatting, in BE-Mail and in Outlook.
+  Numbering can carry on after a heading. New mails and replies both work.
+- **Nothing hidden in a draft.** Links, images and HTML from an AI app stay
+  plain text, so what you see in the draft is what you send.
+
+Updated: minor Rust dependencies.
+
+**From 0.3.5**
 
 An AI assistant that reads new mail along with you and writes drafts in
 your own style, and access to your mail for apps like Claude Code. Nothing
