@@ -3,8 +3,34 @@
 > Waar zijn we gebleven? Dit document wordt bij elke afgeronde stap bijgewerkt.
 > De wensenlijst zelf staat in [FEATURES.md](FEATURES.md); dit is de *werkelijke* stand.
 
-**Laatst bijgewerkt:** 2026-12-07 - **AI-assistent (fase 0-2 uit
-`docs/AI-PLAN.md`).** Nog niet gecommit; nog niet met een echte
+**Laatst bijgewerkt:** 2026-12-30 - **Dubbele IMAP-concepten opgelost, release
+0.3.5.** Op IMAP is elk bijgewerkt concept een nieuw bericht met een nieuw id;
+`update_draft` geeft dat id nu terug en het opstelvenster gebruikt het bij de
+volgende keer opslaan. Opslaan gaat bovendien na elkaar: sluiten en verzenden
+wachten op een autosave die nog loopt. Getest met een nagebootste IMAP-server
+(cargo test) en het opstelvenster tegen een nagebootste mailbox; **niet** tegen
+een echte IMAP-server (er is geen IMAP-account gekoppeld).
+
+**Eerder op 2026-12-29 - Toegang voor AI-apps (MCP).** Claude Code (of een andere MCP-app) kan via de
+draaiende BE-Mail zoeken, een mail of gesprek lezen, adressen opzoeken en
+concepten maken, beantwoorden en bijwerken. Versturen, verwijderen en
+verplaatsen kan niet.
+- **Instellingen > AI > Toegang voor AI-apps**: standaard uit, per account, met
+  het koppelcommando voor Claude Code en de JSON voor andere apps. Alleen
+  Office 365, net als de AI-assistent. Mail met iemand van de uitsluitlijst
+  blijft verborgen.
+- **Tools:** `list_accounts`, `search_emails`, `read_email`,
+  `list_conversation`, `find_addresses`, `create_draft`,
+  `create_reply_draft`, `update_draft` (alleen concepten die via MCP zijn
+  gemaakt; een tekst die je zelf hebt aangepast wordt niet zomaar overschreven).
+- Concepten krijgen het lettertype en de standaard-handtekening uit de app.
+- Getest: cargo test (69), clippy, tsc en de echte app met de echte mailbox
+  (zoeken, lezen, gesprek, adressen, een testconcept gemaakt, bijgewerkt en
+  verwijderd). **Nog niet live getest:** `create_reply_draft` en de
+  handtekening onder een concept.
+
+**Eerder op 2026-12-07 - AI-assistent (fase 0-2 uit
+`docs/AI-PLAN.md`).** Nog niet met een echte
 Claude-sleutel getest (er staat geen sleutel in de keychain).
 - **Fundering:** `claude.rs` is een generieke client (structured output,
   prompt caching, usage en kosten, server-side fallback voor Opus/Sonnet).

@@ -13,6 +13,13 @@ Installed copies update themselves from there.
 On first start BE-Mail asks for the Client ID and Tenant ID of an Azure app
 registration - see [`docs/Azure-App-Registration.md`](docs/Azure-App-Registration.md).
 
+## Access for AI apps (MCP)
+
+Claude Code, or any other MCP client, can search and read your mail, look up
+addresses and prepare drafts through the running app. It cannot send, delete or
+move anything. Access is off by default: switch it on in **Settings > AI**,
+which also shows the command to connect. Windows and Office 365 accounts only.
+
 ## Build
 
 Needs Node.js, Rust (stable) and the MSVC C++ build tools - see

@@ -40,6 +40,17 @@ automatiseren vanuit PowerShell. **Essentieel:**
 6. Screenshots: `Graphics.CopyFromScreen` van het venster-rect → PNG in de
    scratchpad → met Read bekijken.
 
+## Zonder muis: via de debugpoort van de webview
+
+Botst de muis met die van de gebruiker, start dan met
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333" npm run tauri dev`
+en bedien de echte app via het DevTools-protocol (`http://127.0.0.1:9333/json`,
+`Runtime.evaluate` en `Page.captureScreenshot`). Alleen voor dev, en ook zo
+nooit verzenden.
+
+`be-mail.exe mcp` is de MCP-brug zonder venster: kies bij meerdere processen
+dat met een `MainWindowHandle`.
+
 ## Flows die de kern dekken
 
 1. **Mail**: map kiezen → bericht openen in het leesvenster → beantwoorden of

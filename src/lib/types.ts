@@ -335,6 +335,17 @@ export interface EventInput {
 
 export type AiStatus = "reply" | "action" | "info" | "done" | "newsletter" | "skipped";
 
+/** Access for AI apps over MCP (Settings > AI). */
+export interface McpInfo {
+  /** Windows only. */
+  supported: boolean;
+  enabled: boolean;
+  /** Account ids an AI app may use. */
+  accounts: string[];
+  /** What the AI app has to start, with the argument `mcp`. */
+  exePath: string;
+}
+
 export interface AiSettings {
   /** Master switch for background work (triage + automatic drafts). */
   enabled: boolean;

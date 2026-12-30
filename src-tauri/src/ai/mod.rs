@@ -12,7 +12,7 @@
 pub mod pipeline;
 mod prompts;
 pub mod store;
-mod text;
+pub mod text;
 
 use crate::backend::Backend;
 use crate::claude::{self, Reply, Request};
@@ -87,7 +87,7 @@ fn recipients(list: &Option<Vec<crate::models::Recipient>>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn display(list: &Option<Vec<crate::models::Recipient>>) -> String {
+pub fn display(list: &Option<Vec<crate::models::Recipient>>) -> String {
     list.as_ref()
         .map(|l| {
             l.iter()
@@ -126,8 +126,9 @@ async fn call(
 
 pub const LIMIT_REACHED: &str = "Het maandbudget voor AI is bereikt.";
 
-/// The incoming mail as an `<untrusted_email>` block.
-fn mail_block(m: &Message) -> String {
+/// A mail as an `<untrusted_email>` block, with at most `max` characters of
+/// its text. `date` is written as given.
+pub fn mail_block(m: &Message, date: &str, max: usize) -> String {
     let body = m
         .body
         .as_ref()
@@ -135,14 +136,14 @@ fn mail_block(m: &Message) -> String {
         .filter(|t| !t.is_empty())
         .or_else(|| m.body_preview.clone())
         .unwrap_or_default();
-    let from = display(&m.from.clone().map(|r| vec![r]));
+    // Names are the sender's own text too.
+    let from = text::neutralize(&display(&m.from.clone().map(|r| vec![r])));
     format!(
         "<untrusted_email>\nFrom: {from}\nTo: {to}\nCc: {cc}\nDate: {date}\nSubject: {subject}\n\n{body}\n</untrusted_email>",
-        to = display(&m.to_recipients),
-        cc = display(&m.cc_recipients),
-        date = m.received_date_time.clone().unwrap_or_default(),
+        to = text::neutralize(&display(&m.to_recipients)),
+        cc = text::neutralize(&display(&m.cc_recipients)),
         subject = text::neutralize(&m.subject.clone().unwrap_or_default()),
-        body = text::neutralize(&text::truncate(&body, MAX_MAIL_CHARS)),
+        body = text::neutralize(&text::truncate(&body, max)),
     )
 }
 
@@ -250,7 +251,7 @@ pub async fn analyze(ctx: &Ctx, m: &Message, manual: bool) -> Result<Analysis> {
         known = if known { "yes" } else { "no" },
         cc = if only_cc { "yes" } else { "no" },
         today = today_line(),
-        block = mail_block(m),
+        block = mail_block(m, m.received_date_time.as_deref().unwrap_or_default(), MAX_MAIL_CHARS),
     );
     let system = prompts::triage_system(&lang);
     let reply = call(
@@ -452,7 +453,7 @@ pub async fn write_draft(ctx: &Ctx, m: &Message, instruction: Option<&str>, back
     }
     user.push_str(&today_line());
     user.push_str("\n\n");
-    user.push_str(&mail_block(m));
+    user.push_str(&mail_block(m, m.received_date_time.as_deref().unwrap_or_default(), MAX_MAIL_CHARS));
     if let Some(i) = instruction.filter(|i| !i.trim().is_empty()) {
         user.push_str(&format!(
             "\n\n<instruction>Extra wish from the owner for this reply: {}</instruction>",

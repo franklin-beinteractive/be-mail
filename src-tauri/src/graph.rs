@@ -1105,6 +1105,20 @@ impl GraphClient {
         self.parse(resp).await
     }
 
+    /// Creates a reply draft in the conversation of a message, with Graph
+    /// filling in the recipients, the subject and the quoted original.
+    pub async fn create_reply(&self, id: &str, all: bool) -> Result<Message> {
+        let action = if all { "createReplyAll" } else { "createReply" };
+        let resp = self
+            .http
+            .post(format!("{BASE}/me/messages/{id}/{action}"))
+            .bearer_auth(&self.token)
+            .json(&json!({}))
+            .send()
+            .await?;
+        self.parse(resp).await
+    }
+
     /// Werkt een bestaand concept bij (alleen tekstvelden; bijlagen gaan pas mee bij verzenden).
     pub async fn update_draft(&self, id: &str, input: &ComposeInput) -> Result<()> {
         let resp = self

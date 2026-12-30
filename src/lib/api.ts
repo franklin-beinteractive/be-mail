@@ -9,6 +9,7 @@ import type {
   AiMessageInfo,
   AiOverview,
   AiSettings,
+  McpInfo,
   AiStatusBadge,
   AiStyleInfo,
   AccountsInfo,
@@ -185,6 +186,15 @@ export const api = {
   // AI assistant (Claude). The API key lives in the keychain (Rust core).
   claudeKeyStatus: () => invoke<boolean>("claude_key_status"),
   setClaudeKey: (key: string) => invoke<void>("set_claude_key", { key }),
+  mcpInfo: () => invoke<McpInfo>("mcp_info"),
+  mcpSaveSettings: (enabled: boolean, accounts: string[]) =>
+    invoke<void>("mcp_save_settings", { enabled, accounts }),
+  /** Font and signatures for drafts an AI app makes. */
+  mcpSetComposeStyle: (style: {
+    fontCss: string;
+    signatureNew: string | null;
+    signatureReply: string | null;
+  }) => invoke<void>("mcp_set_compose_style", { style }),
   aiGetSettings: () => invoke<AiSettings>("ai_get_settings"),
   aiSaveSettings: (settings: AiSettings) => invoke<void>("ai_save_settings", { settings }),
   aiSetLang: (lang: string) => invoke<void>("ai_set_lang", { lang }),

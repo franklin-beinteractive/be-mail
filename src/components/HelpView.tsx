@@ -113,6 +113,7 @@ function HelpNl() {
           <li><strong>Weergave</strong>: licht/donker thema, lettertype (standaard Calibri), tekstgrootte, hoog contrast en taal (NL/EN).</li>
           <li><strong>Gedrag</strong>: verzendvertraging in seconden (0 = direct) en desktop-notificaties aan/uit.</li>
           <li><strong>Kolommen</strong>: versleep de randen tussen mappen, lijst en leesvenster om de breedte aan te passen.</li>
+          <li><strong>Toegang voor AI-apps</strong> (tabblad AI): laat Claude Code of een andere AI-app zoeken in je mail, adressen opzoeken en concepten klaarzetten zolang BE-Mail open is. Versturen kan niet.</li>
         </ul>
       </section>
 
@@ -241,6 +242,7 @@ function HelpEn() {
           <li><strong>Appearance</strong>: light/dark theme, font (default Calibri), text size, high contrast and language (NL/EN).</li>
           <li><strong>Behaviour</strong>: send delay in seconds (0 = immediately) and desktop notifications on/off.</li>
           <li><strong>Columns</strong>: drag the dividers between folders, list and reading pane to resize.</li>
+          <li><strong>Access for AI apps</strong> (AI tab): let Claude Code or another AI app search your mail, look up addresses and prepare drafts while BE-Mail is open. It cannot send.</li>
         </ul>
       </section>
 

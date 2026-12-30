@@ -13,11 +13,18 @@ mod config;
 mod download;
 mod graph;
 mod imap;
+mod mcp;
 mod models;
 mod net;
 mod notifier;
 mod todo;
 mod token_store;
+
+/// `be-mail.exe mcp`: the MCP server an AI client starts. No window and no
+/// tokens; it passes every call on to the running app.
+pub fn run_mcp_bridge() {
+    mcp::bridge::run();
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -38,6 +45,9 @@ pub fn run() {
             notifier::start(app.handle().clone());
             // AI worker: triage and drafts for new mail (only when switched on).
             ai::pipeline::start(app.handle().clone());
+            // Answers AI clients (MCP), when that is switched on in Settings > AI.
+            #[cfg(windows)]
+            mcp::server::start();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -86,6 +96,9 @@ pub fn run() {
             ai::ai_save_style_notes,
             ai::ai_sync_sent,
             ai::ai_clear_data,
+            mcp::mcp_info,
+            mcp::mcp_save_settings,
+            mcp::mcp_set_compose_style,
             commands::create_draft,
             commands::update_draft,
             commands::send_draft,

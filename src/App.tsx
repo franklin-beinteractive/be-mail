@@ -5,8 +5,10 @@ import { translator } from "./lib/i18n";
 import { useAppUpdate } from "./lib/update";
 import {
   applySettings,
+  composeFontCss,
   loadSettings,
   saveSettings,
+  signatureHtml,
   type UiSettings,
 } from "./lib/settings";
 import type {
@@ -78,6 +80,28 @@ export default function App() {
   useEffect(() => {
     api.aiSetLang(settings.lang).catch(() => {});
   }, [settings.lang]);
+  // Drafts an AI app makes over MCP get the same font and signature.
+  useEffect(() => {
+    const signature = (id: string | null) => {
+      const s = settings.signatures.find((x) => x.id === id);
+      return s ? signatureHtml(s) : null;
+    };
+    api
+      .mcpSetComposeStyle({
+        fontCss: composeFontCss(settings),
+        signatureNew: signature(settings.signatureNewId),
+        signatureReply: signature(settings.signatureReplyId),
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    settings.signatures,
+    settings.signatureNewId,
+    settings.signatureReplyId,
+    settings.composeFontFamily,
+    settings.composeFontSizePt,
+    settings.composeFontColor,
+  ]);
 
   const setSettings = useCallback((patch: Partial<UiSettings>) => {
     setSettingsState((prev) => {

@@ -35,6 +35,12 @@ gebruiker zelf.
   60 s nieuwe mail op de achtergrond (alleen als het in Instellingen > AI aan
   staat), `ai/store.rs` bewaart alles in een eigen `%APPDATA%\BE-Mail\ai.db`
   (`ai-dev.db` in debug-builds). Plan en achtergrond: `docs/AI-PLAN.md`.
+- `src-tauri/src/mcp/` - toegang voor AI-apps (MCP), zie valkuil 8.
+  `be-mail.exe mcp` (`bridge.rs`) praat MCP op stdio en stuurt elke aanroep
+  via een named pipe naar de draaiende app (`server.rs`, `tools.rs`). Alleen
+  zoeken, lezen, adressen en concepten; er is bewust **geen** tool die
+  verstuurt, verwijdert of verplaatst. Instellingen in
+  `%APPDATA%\BE-Mail\mcp.json` (`mcp-dev.json` in debug-builds).
 - `src/` - React-frontend; roept de Rust-kern aan via `src/lib/api.ts`.
 
 ## Bekende valkuilen / gotchas
@@ -141,6 +147,22 @@ waar `cargo clean` juist wél het antwoord is.
   dat niet, gebruik `--deps-age=0`.
 
 Dit script staat identiek in de `git-workflow`-repo; verbeteringen graag in beide.
+
+### 8. MCP: ids controleren, na elkaar uitvoeren, geen debug-exe koppelen
+
+- Argumenten van MCP-tools zijn onbetrouwbaar (de AI leest mail van vreemden).
+  Een bericht-id gaat in het pad van een Graph-URL: een id als `x/send?` zou
+  een onschuldige aanroep naar het verzend-endpoint sturen. Laat elk id dus
+  door `message_id()` in `mcp/tools.rs` gaan.
+- Graph staat maar vier gelijktijdige verzoeken per mailbox toe (HTTP 429
+  *MailboxConcurrency*), gedeeld met de app zelf. AI-apps vuren tools parallel
+  af, daarom voert `tools::call` ze een voor een uit.
+- Koppel in Claude Code de **geïnstalleerde** exe. De AI-app houdt hem open
+  zolang de sessie loopt; met `target\debug\be-mail.exe` faalt dan elke
+  volgende build. Een debug-exe praat bovendien alleen met een debug-app (eigen
+  pipe-naam).
+- Er kunnen dus meerdere `be-mail.exe`-processen draaien; alleen de app zelf
+  heeft een venster.
 
 ## Releases (op verzoek: "maak een nieuwe release")
 
