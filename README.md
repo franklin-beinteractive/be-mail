@@ -16,9 +16,10 @@ registration - see [`docs/Azure-App-Registration.md`](docs/Azure-App-Registratio
 ## Access for AI apps (MCP)
 
 Claude Code, or any other MCP client, can search and read your mail, look up
-addresses and prepare drafts through the running app. It cannot send, delete or
-move anything. Access is off by default: switch it on in **Settings > AI**,
-which also shows the command to connect. Windows and Office 365 accounts only.
+addresses and prepare drafts (with bold text and lists) through the running app.
+It cannot send, delete or move anything. Access is off by default: switch it on
+in **Settings > AI**, which also shows the command to connect. Windows and
+Office 365 accounts only.
 
 ## Build
 

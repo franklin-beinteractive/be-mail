@@ -4,8 +4,9 @@
 //! they are treated as untrusted: ids are checked before they end up in a
 //! Graph URL (an id such as "x/send?" would otherwise steer a harmless call to
 //! the endpoint that sends), addresses and dates must look like one, and
-//! draft text is escaped.
+//! draft text is escaped (`format.rs`).
 
+use super::format::{self, escape};
 use super::{ComposeStyle, DraftRecord, FOLDERS};
 use crate::ai::store::AiSettings;
 use crate::ai::{self, text};
@@ -488,19 +489,10 @@ fn add_address(found: &mut Vec<Found>, name: Option<&str>, address: Option<&str>
 
 // ---- Drafts ----
 
-fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
-}
-
 /// Same shape as a mail written in the compose window: the text and the
 /// signature in the user's font, and a quote below a line.
 fn draft_html(body: &str, style: &ComposeStyle, original: Option<&Message>) -> String {
-    let paragraphs: String = escape(body.replace("\r\n", "\n").trim())
-        .split("\n\n")
-        .map(|p| p.trim_matches('\n'))
-        .filter(|p| !p.is_empty())
-        .map(|p| format!("<div>{}</div><div><br></div>", p.replace('\n', "<br>")))
-        .collect();
+    let text = format::to_html(body);
     let signature = if original.is_some() { &style.signature_reply } else { &style.signature_new };
     let signature = signature
         .as_deref()
@@ -524,7 +516,7 @@ fn draft_html(body: &str, style: &ComposeStyle, original: Option<&Message>) -> S
         })
         .unwrap_or_default();
     format!(
-        r#"<div style="{}">{paragraphs}{signature}</div>{quote}"#,
+        r#"<div style="{}">{text}{signature}</div>{quote}"#,
         escape(&style.font_css)
     )
 }

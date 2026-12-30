@@ -15,6 +15,8 @@
 //! the AI exclusion list stay invisible here too.
 
 pub mod bridge;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod format;
 #[cfg(windows)]
 mod pipe;
 #[cfg(windows)]
