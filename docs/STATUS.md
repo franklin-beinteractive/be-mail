@@ -3,8 +3,8 @@
 > Waar zijn we gebleven? Dit document wordt bij elke afgeronde stap bijgewerkt.
 > De wensenlijst zelf staat in [FEATURES.md](FEATURES.md); dit is de *werkelijke* stand.
 
-**Laatst bijgewerkt:** 2026-12-30 - **Leesvenster rustiger (nog niet
-uitgebracht).** Op verzoek van Franklin: de balk "Alles met <bedrijf>" met
+**Laatst bijgewerkt:** 2026-12-30 - **Leesvenster rustiger (release
+0.3.7).** Op verzoek van Franklin: de balk "Alles met <bedrijf>" met
 "wacht op jou" maakte het lezen verwarrender en is weg, net als het ophalen van
 gespreksdelen uit andere mappen en de maplabels. De geopende mail staat
 bovenaan; alleen mails van hetzelfde gesprek die al in de open lijst staan,
@@ -24,7 +24,7 @@ zetten. Getest: cargo test (77), clippy en de echte app: een nieuw concept en
 een antwoordconcept gemaakt en bijgewerkt, en bekeken in BE-Mail en in
 klassiek Outlook. **Nog niet live getest:** de handtekening onder een concept.
 
-**Eerder op 2026-12-30 - Toegang voor GitWorkflow (nog niet uitgebracht).**
+**Eerder op 2026-12-30 - Toegang voor GitWorkflow (release 0.3.7).**
 GitWorkflow kan via de draaiende BE-Mail de inbox tonen, een gesprek met
 bijlagen lezen en er een opdracht van maken. Versturen, verwijderen en
 verplaatsen kan niet; het enige dat geschreven wordt, is de categorie

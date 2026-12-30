@@ -1,4 +1,28 @@
-**New in 0.3.6**
+**New in 0.3.7**
+
+A calmer reading pane, and your inbox in GitWorkflow.
+
+Mail:
+
+- **The open mail comes first.** The bar with everything from a company is
+  gone, and so are the parts of a conversation from other folders. Only
+  mails of the same conversation in the open list stay, as folded cards.
+- **Other conversations with a contact.** One quiet line above the mail. It
+  searches when you click it and opens as a menu, so the mail stays where
+  it is.
+
+GitWorkflow:
+
+- **Your inbox in GitWorkflow.** GitWorkflow 1.4.23 can show your
+  conversations and make jobs of them. It cannot send, move or delete
+  anything; a mail you pick up gets the category GitWorkflow. Off until you
+  switch it on in Settings > AI, per account.
+- **To GitWorkflow.** A button above a mail sends the conversation there as
+  a proposal.
+
+Updated: minor Rust dependencies.
+
+**From 0.3.6**
 
 Drafts that Claude Code or another AI app prepares for you now keep their
 formatting.
