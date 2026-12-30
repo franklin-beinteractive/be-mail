@@ -616,8 +616,9 @@ pub async fn create_draft(input: ComposeInput) -> Result<Message, String> {
     client().await?.create_draft(&input).await.map_err(|e| e.to_string())
 }
 
+/// Returns the id to use for the next update (it changes on IMAP).
 #[tauri::command]
-pub async fn update_draft(id: String, input: ComposeInput) -> Result<(), String> {
+pub async fn update_draft(id: String, input: ComposeInput) -> Result<String, String> {
     client().await?.update_draft(&id, &input).await.map_err(|e| e.to_string())
 }
 

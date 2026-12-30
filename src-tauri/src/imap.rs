@@ -875,29 +875,18 @@ impl ImapClient {
         .await
     }
 
-    /// Werkt een concept bij: nieuw concept toevoegen en het oude verwijderen.
-    pub async fn update_draft(&self, id: &str, input: &ComposeInput) -> Result<()> {
+    /// Updates a draft and returns its new id. IMAP cannot change a message in
+    /// place: the new version is added and the old one removed.
+    pub async fn update_draft(&self, id: &str, input: &ComposeInput) -> Result<String> {
         let message_id = self.generate_message_id();
         let message = self.build_mime(input, &message_id)?;
         let raw = message.formatted();
         let drafts = self
             .drafts_mailbox()
             .ok_or_else(|| anyhow::anyhow!("Er is geen Concepten-map ingesteld voor dit account."))?;
-        let (old_mailbox, old_validity, old_uid) = parse_id(id)?;
-        self.with_session(move |session| {
-            session
-                .append(&drafts, &raw)
-                .flag(imap::types::Flag::Draft)
-                .finish()
-                .map_err(|e| anyhow::anyhow!(translate(&e)))?;
-            // Oud concept opruimen (best effort: het nieuwe staat er al).
-            if select_and_check(session, &old_mailbox, old_validity).is_ok() {
-                let _ = session.uid_store(old_uid.to_string(), "+FLAGS (\\Deleted)");
-                let _ = session.expunge();
-            }
-            Ok(())
-        })
-        .await
+        let old = parse_id(id)?;
+        self.with_session(move |session| replace_draft(session, &drafts, &raw, &message_id, &old))
+            .await
     }
 
     /// Verstuurt een bestaand concept. Gepland verzenden kan niet via IMAP/SMTP.
@@ -1253,7 +1242,11 @@ fn parse_id(id: &str) -> Result<(String, u32, u32)> {
 }
 
 /// Selecteert de mailbox en controleert of de uidvalidity nog klopt.
-fn select_and_check(session: &mut ImapSession, mailbox: &str, uidvalidity: u32) -> Result<()> {
+fn select_and_check<S: Read + Write>(
+    session: &mut imap::Session<S>,
+    mailbox: &str,
+    uidvalidity: u32,
+) -> Result<()> {
     let mb = session
         .select(mailbox)
         .map_err(|e| anyhow::anyhow!(translate(&e)))?;
@@ -1532,8 +1525,8 @@ fn fetch_message_id(session: &mut ImapSession, uid: u32) -> Result<Option<String
 
 /// Selecteert `dest` en vindt het (net toegevoegde/verplaatste) bericht terug op
 /// zijn Message-ID; valt best-effort terug op het hoogste UID.
-fn relocate_by_message_id(
-    session: &mut ImapSession,
+fn relocate_by_message_id<S: Read + Write>(
+    session: &mut imap::Session<S>,
     dest: &str,
     message_id: Option<&str>,
 ) -> Result<(u32, u32)> {
@@ -1559,6 +1552,31 @@ fn relocate_by_message_id(
             .ok_or_else(|| anyhow::anyhow!("Kon het bericht niet terugvinden in de doelmap."))?,
     };
     Ok((uidvalidity, uid))
+}
+
+/// Adds the new version of a draft, removes the old one (mailbox, uidvalidity,
+/// uid) and returns the id of the new version. The caller must use that id for
+/// the next save: the old one no longer exists.
+fn replace_draft<S: Read + Write>(
+    session: &mut imap::Session<S>,
+    drafts: &str,
+    raw: &[u8],
+    message_id: &str,
+    old: &(String, u32, u32),
+) -> Result<String> {
+    session
+        .append(drafts, raw)
+        .flag(imap::types::Flag::Draft)
+        .finish()
+        .map_err(|e| anyhow::anyhow!(translate(&e)))?;
+    let (validity, uid) = relocate_by_message_id(session, drafts, Some(message_id))?;
+    // Best effort: the new version is already there.
+    let (old_mailbox, old_validity, old_uid) = old;
+    if select_and_check(session, old_mailbox, *old_validity).is_ok() {
+        let _ = session.uid_store(old_uid.to_string(), "+FLAGS (\\Deleted)");
+        let _ = session.expunge();
+    }
+    Ok(make_id(drafts, validity, uid))
 }
 
 /// Een minimaal `Message` (alleen id + is_read/is_draft) voor snooze/concept-flows.
@@ -1889,5 +1907,129 @@ mod tests {
         assert_eq!(next_day("2026-02-28").as_deref(), Some("2026-03-01"));
         assert_eq!(next_day("2026-12-31").as_deref(), Some("2027-01-01"));
         assert_eq!(next_day("geen datum"), None);
+    }
+
+    /// A tiny in-memory IMAP server with one mailbox: just the commands that
+    /// saving a draft uses.
+    #[derive(Default)]
+    struct FakeServer {
+        input: Vec<u8>,
+        output: std::collections::VecDeque<u8>,
+        /// Tag of the APPEND waiting for its literal, and the literal's size.
+        append: Option<(String, usize)>,
+        next_uid: u32,
+        /// uid, raw message, \Deleted
+        messages: Vec<(u32, String, bool)>,
+    }
+
+    impl FakeServer {
+        fn say(&mut self, text: String) {
+            self.output.extend(text.into_bytes());
+        }
+
+        fn handle(&mut self) {
+            loop {
+                if let Some((tag, size)) = self.append.clone() {
+                    if self.input.len() < size + 2 {
+                        return;
+                    }
+                    let literal: Vec<u8> = self.input.drain(..size + 2).collect();
+                    self.next_uid += 1;
+                    let raw = String::from_utf8_lossy(&literal[..size]).into_owned();
+                    self.messages.push((self.next_uid, raw, false));
+                    self.append = None;
+                    self.say(format!("{tag} OK APPEND done\r\n"));
+                    continue;
+                }
+                let Some(end) = self.input.windows(2).position(|w| w == b"\r\n") else {
+                    return;
+                };
+                let line: Vec<u8> = self.input.drain(..end + 2).collect();
+                let line = String::from_utf8_lossy(&line[..end]).into_owned();
+                let (tag, command) = line.split_once(' ').expect("tagged command");
+                let tag = tag.to_string();
+                if command.starts_with("APPEND") {
+                    let size = command.rsplit_once('{').unwrap().1.trim_end_matches('}');
+                    self.append = Some((tag, size.parse().unwrap()));
+                    self.say("+ go ahead\r\n".into());
+                    continue;
+                }
+                if command.starts_with("SELECT") {
+                    let count = self.messages.len();
+                    self.say(format!("* {count} EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n"));
+                } else if let Some(query) = command.strip_prefix("UID SEARCH HEADER MESSAGE-ID ") {
+                    let needle = query.trim_matches('"');
+                    let hits: String = self
+                        .messages
+                        .iter()
+                        .filter(|m| m.1.contains(needle))
+                        .map(|m| format!(" {}", m.0))
+                        .collect();
+                    self.say(format!("* SEARCH{hits}\r\n"));
+                } else if let Some(rest) = command.strip_prefix("UID STORE ") {
+                    let uid: u32 = rest.split(' ').next().unwrap().parse().unwrap();
+                    self.messages.iter_mut().filter(|m| m.0 == uid).for_each(|m| m.2 = true);
+                } else if command.starts_with("EXPUNGE") {
+                    self.messages.retain(|m| !m.2);
+                } else if !command.starts_with("LOGIN") {
+                    panic!("unexpected command: {command}");
+                }
+                self.say(format!("{tag} OK done\r\n"));
+            }
+        }
+    }
+
+    /// The client's end of the connection; the test keeps the other handle.
+    #[derive(Clone, Default)]
+    struct FakeStream(Arc<Mutex<FakeServer>>);
+
+    impl Read for FakeStream {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().output.read(buf)
+        }
+    }
+
+    impl Write for FakeStream {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let mut server = self.0.lock().unwrap();
+            server.input.extend_from_slice(buf);
+            server.handle();
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Autosave updates the same draft over and over. Each save must hand back
+    /// the id of the new version; saving with the old id leaves a duplicate.
+    #[test]
+    fn saving_a_draft_repeatedly_leaves_one_draft() {
+        let stream = FakeStream::default();
+        let mut session = imap::Client::new(stream.clone())
+            .login("user", "secret")
+            .map_err(|(e, _)| e)
+            .unwrap();
+        let raw = |n: u32| format!("Message-ID: <{n}@test>\r\n\r\nversion {n}").into_bytes();
+
+        // Someone else's draft, which has to survive.
+        session.append("Drafts", b"Message-ID: <other@test>\r\n\r\nother").finish().unwrap();
+        session.append("Drafts", &raw(1)).finish().unwrap();
+        let (validity, uid) =
+            relocate_by_message_id(&mut session, "Drafts", Some("<1@test>")).unwrap();
+        let mut id = make_id("Drafts", validity, uid);
+        for n in 2..=4 {
+            let old = parse_id(&id).unwrap();
+            let new = replace_draft(&mut session, "Drafts", &raw(n), &format!("<{n}@test>"), &old)
+                .unwrap();
+            assert_ne!(new, id);
+            id = new;
+        }
+
+        let server = stream.0.lock().unwrap();
+        let left: Vec<&str> =
+            server.messages.iter().map(|m| m.1.rsplit("\r\n").next().unwrap()).collect();
+        assert_eq!(left, ["other", "version 4"]);
+        assert_eq!(parse_id(&id).unwrap().2, server.messages[1].0);
     }
 }

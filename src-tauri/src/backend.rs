@@ -264,9 +264,11 @@ impl Backend {
             Backend::Imap(i) => i.create_draft(input).await,
         }
     }
-    pub async fn update_draft(&self, id: &str, input: &ComposeInput) -> Result<()> {
+    /// Updates a draft and returns the id to use from now on: Graph keeps the
+    /// id, IMAP stores a new message with a new one.
+    pub async fn update_draft(&self, id: &str, input: &ComposeInput) -> Result<String> {
         match self {
-            Backend::Graph(g) => g.update_draft(id, input).await,
+            Backend::Graph(g) => g.update_draft(id, input).await.map(|()| id.to_string()),
             Backend::Imap(i) => i.update_draft(id, input).await,
         }
     }

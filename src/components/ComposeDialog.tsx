@@ -223,7 +223,9 @@ export default function ComposeDialog({
   // stand ziet zonder de effect-afhankelijkheden op te blazen.
   const draftIdRef = useRef<string | null>(initial.draftId ?? null);
   const dirtyRef = useRef(false);
-  const savingRef = useRef(false);
+  // The last save, running or done. Saves queue up behind it, so two of them
+  // never start from the same draft id.
+  const savingRef = useRef<Promise<void>>(Promise.resolve());
   const busyRef = useRef(false);
   busyRef.current = busy || undoLeft !== null;
 
@@ -283,21 +285,28 @@ export default function ComposeDialog({
 
   // ---- Concepten ----
 
-  /** Slaat het concept op (eerste keer aanmaken, daarna bijwerken). */
-  async function saveDraft() {
-    if (savingRef.current) return;
-    savingRef.current = true;
+  /** Saves the draft: created the first time, updated after that. */
+  function saveDraft(): Promise<void> {
+    const run = savingRef.current.then(writeDraft);
+    savingRef.current = run.catch(() => {});
+    return run;
+  }
+
+  async function writeDraft() {
+    // Cleared up front, so typing during the save counts as a new change.
+    dirtyRef.current = false;
     try {
       const input = buildInput();
       if (draftIdRef.current) {
-        await api.updateDraft(draftIdRef.current, input);
+        // On IMAP the updated draft is a new message with a new id.
+        draftIdRef.current = await api.updateDraft(draftIdRef.current, input);
       } else {
         const m = await api.createDraft(input);
         draftIdRef.current = m.id;
       }
-      dirtyRef.current = false;
-    } finally {
-      savingRef.current = false;
+    } catch (e) {
+      dirtyRef.current = true;
+      throw e;
     }
   }
 
@@ -318,6 +327,7 @@ export default function ComposeDialog({
 
   /** Sluiten: laatste wijzigingen als concept bewaren en dat even melden. */
   async function closeAndSave() {
+    await savingRef.current;
     if (hasContent() && (dirtyRef.current || draftIdRef.current)) {
       try {
         if (dirtyRef.current) await saveDraft();
@@ -409,6 +419,8 @@ export default function ComposeDialog({
   async function reallySend() {
     setBusy(true);
     try {
+      // An autosave still running decides which draft id is the current one.
+      await savingRef.current;
       const input = buildInput(true);
       if (draftIdRef.current) {
         // Bestaand concept versturen: geen duplicaat, concept → Verzonden items.
@@ -436,6 +448,7 @@ export default function ComposeDialog({
     }
     setBusy(true);
     try {
+      await savingRef.current;
       const input = buildInput(true);
       if (!draftIdRef.current) {
         const m = await api.createDraft(input);

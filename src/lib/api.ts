@@ -125,8 +125,9 @@ export const api = {
   // concept werkt eerst de velden/bijlagen bij zodat er geen duplicaat ontstaat.
   createDraft: (input: ComposeInput) =>
     invoke<Message>("create_draft", { input }),
+  /** Resolves to the id to use from now on: on IMAP every update makes a new one. */
   updateDraft: (id: string, input: ComposeInput) =>
-    invoke<void>("update_draft", { id, input }),
+    invoke<string>("update_draft", { id, input }),
   // scheduledUtc (ISO, UTC) = "later verzenden": Exchange bezorgt op dat moment.
   sendDraft: (id: string, input: ComposeInput, scheduledUtc?: string) =>
     invoke<void>("send_draft", { id, input, scheduledUtc: scheduledUtc ?? null }),
